@@ -171,6 +171,8 @@ Full volume, seed 42 (`generate`, `seed --no-complaints`, `import`, `train-model
 - **Counts:** 11 incidents (10 before); confirmed batch links 0; hypotheses 0; `verify-audit` OK.
 - **Latency:** per-complaint median 0.146 s, p95 0.240 s.
 
+Fresh clone of commit 42a3cbe (`git clone . /tmp/zt_clone2 && make setup`): `make test` 221 passed, 10 deselected in 105 s; `make lint` all checks passed; `make heldout` 9 passed in 74 s.
+
 Open observation, outside the check: in perturbed seed 99, C-S2-N became a member (0.58) of a *background* candidate incident. It is not in either scenario incident.
 
 ## Not built (see `docs/FR_COVERAGE.md` and `docs/DEVIATIONS.md` row 13)
