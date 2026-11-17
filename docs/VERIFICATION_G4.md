@@ -44,4 +44,5 @@ Concurrency under load, Postgres, a real LLM, tier 2/3 approval (no such roles),
 |---|---|---|
 | 8 | `cd backend && env -u ZT_DATA_DIR .venv/bin/pytest -m slow tests/integration/test_api_latency.py -s` (new) on `data/zerotrace.db` (23,952 complaints), 20 calls per path | Passed. p95: incidents list 11 ms, incident detail 4 ms, review queue 18 ms (limit 500 ms); Pareto 174 ms, trends 99 ms, chronic 71 ms, KPIs 183 ms (limit 3 s). Raw output in `docs/latency_output.txt`. Measured with the in-process TestClient, so it excludes network and browser rendering. |
 | 9 | `pytest tests/acceptance/test_demo_script.py` (new, plan 4.4) | Passed. Runs TRD 14.4 steps 1 to 6 through the API. Step 6's checklist generator is G5 and is not exercised (marker in the docstring). |
+Full suite after these changes: 333 passed, 12 deselected (slow); ruff clean.
 Open findings awaiting a product decision: demo ranking (noise incident above scenario 1), SLA clocks on 2025 replay dates, risk-config/policy versioned edit endpoints.

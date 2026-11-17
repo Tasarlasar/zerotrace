@@ -1,13 +1,17 @@
 """TRD 14.4 demo script (10 minutes) run programmatically through the HTTP API, in order.
 Step 6's checklist generator is a G5 item and is skipped with an explicit marker."""
 import shutil
+
 import pytest
 from fastapi.testclient import TestClient
+
 from tests.acceptance.test_api_scenarios import PW, Api, _payload
 from tests.conftest import replay_rows
 from zerotrace import auth
 from zerotrace.api.main import create_app
 from zerotrace.db import make_engine, session_scope
+
+
 @pytest.fixture(scope="module")
 def demo(pipeline_base, tmp_path_factory):
     d = tmp_path_factory.mktemp("demo")
