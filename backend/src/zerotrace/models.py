@@ -272,6 +272,8 @@ class Complaint(Prov, Base):
     novelty_flag: Mapped[bool] = mapped_column(Boolean, default=False)
     novelty_detail: Mapped[dict | None] = mapped_column(JSON)
     extracted_ids: Mapped[dict | None] = mapped_column(JSON)  # unconfirmed text extractions
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)  # SLA clock stop (FR-050)
+    acknowledged_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class ComplaintBatchLink(Prov, Base):
@@ -359,7 +361,11 @@ class Incident(Prov, Base):
     risk_score: Mapped[float | None] = mapped_column(Float)
     uncertainty: Mapped[float | None] = mapped_column(Float)
     risk_config_version: Mapped[int | None] = mapped_column(Integer)
+    risk_band: Mapped[str | None] = mapped_column(String(10))
+    risk_detail: Mapped[dict | None] = mapped_column(JSON)   # factors, weights, override, U terms, gaps
     novelty_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    plan_version: Mapped[int] = mapped_column(Integer, default=0)   # optimistic concurrency (TRD 8.7)
+    status_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class IncidentComplaint(Prov, Base):
@@ -449,6 +455,9 @@ class Hypothesis(Prov, Base):
     state: Mapped[str] = mapped_column(String(16), default="proposed")
     verified_by: Mapped[str | None] = mapped_column(String(64))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    proposed_cause: Mapped[bool] = mapped_column(Boolean, default=False)
+    verification_rationale: Mapped[str | None] = mapped_column(Text)
 
 
 class Evidence(Prov, Base):
@@ -458,6 +467,13 @@ class Evidence(Prov, Base):
     description: Mapped[str | None] = mapped_column(Text)
     weight: Mapped[str] = mapped_column(String(8), default="low")
     added_by: Mapped[str | None] = mapped_column(String(64))
+    incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    source_kind: Mapped[str] = mapped_column(String(32), default="other")
+    observed_value: Mapped[str | None] = mapped_column(String(128))
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    reviewed_by: Mapped[str | None] = mapped_column(String(64))
+    ref_resolved: Mapped[bool] = mapped_column(Boolean, default=False)  # source_ref found in this DB
+    data: Mapped[dict | None] = mapped_column(JSON)
 
 
 class EvidenceLink(Prov, Base):
@@ -469,6 +485,11 @@ class EvidenceLink(Prov, Base):
     evidence_id: Mapped[str] = fk("evidence")
     direction: Mapped[str] = mapped_column(String(12))
     added_by: Mapped[str | None] = mapped_column(String(64))
+    weight: Mapped[str] = mapped_column(String(8), default="low")
+    note: Mapped[str | None] = mapped_column(Text)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False)   # contradiction addressed
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    resolved_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class CheckTemplate(Prov, Base):
@@ -478,7 +499,24 @@ class CheckTemplate(Prov, Base):
     title: Mapped[str] = mapped_column(String(256))
     applicability: Mapped[dict | None] = mapped_column(JSON)
     expected_result: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16), default="approved")
+    status: Mapped[str] = mapped_column(String(16), default="approved")  # approved|proposed|retired|rejected
+    owner_role: Mapped[str] = mapped_column(String(8), default="QI")
+    evidence_required: Mapped[str | None] = mapped_column(Text)
+    typical_minutes: Mapped[int | None] = mapped_column(Integer)
+    effort: Mapped[float] = mapped_column(Float, default=0.5)        # low_effort score in [0, 1]
+    source: Mapped[str] = mapped_column(String(128), default="standard")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    symptoms: Mapped[dict | None] = mapped_column(JSON)             # category -> relevance
+    scope_entities: Mapped[list | None] = mapped_column(JSON)
+    data_source: Mapped[str | None] = mapped_column(String(64))
+    data_owner: Mapped[str | None] = mapped_column(String(64))
+    why: Mapped[str | None] = mapped_column(Text)
+    yield_prior: Mapped[float] = mapped_column(Float, default=0.3)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    found: Mapped[int] = mapped_column(Integer, default=0)
+    broad_sweep: Mapped[bool] = mapped_column(Boolean, default=False)
+    rule_error: Mapped[str | None] = mapped_column(Text)
+    cause_key: Mapped[str | None] = mapped_column(String(128))
 
 
 class CheckTask(Prov, Base):
@@ -490,6 +528,21 @@ class CheckTask(Prov, Base):
     due: Mapped[datetime | None] = mapped_column(DateTime)
     result: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="open")
+    kind: Mapped[str] = mapped_column(String(16), default="check")   # check | data_request
+    rank: Mapped[int | None] = mapped_column(Integer)
+    priority: Mapped[float | None] = mapped_column(Float)
+    rank_terms: Mapped[dict | None] = mapped_column(JSON)
+    title: Mapped[str | None] = mapped_column(String(256))
+    domain: Mapped[str | None] = mapped_column(String(32))
+    owner_role: Mapped[str | None] = mapped_column(String(8))
+    evidence_required: Mapped[str | None] = mapped_column(Text)
+    plan_version: Mapped[int | None] = mapped_column(Integer)
+    data_available: Mapped[bool] = mapped_column(Boolean, default=True)
+    hypothesis_id: Mapped[str | None] = fk("hypothesis", nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(16))          # finding | no_finding | not_available
+    not_available_reason: Mapped[str | None] = mapped_column(Text)
+    completed_by: Mapped[str | None] = mapped_column(String(64))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class Capa(Prov, Base):
@@ -503,6 +556,14 @@ class Capa(Prov, Base):
     effectiveness_review_date: Mapped[datetime | None] = mapped_column(DateTime)
     outcome: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="proposed")
+    rationale: Mapped[str | None] = mapped_column(Text)
+    hypothesis_id: Mapped[str | None] = fk("hypothesis", nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(String(64))
+    verified_by: Mapped[str | None] = mapped_column(String(64))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+    effectiveness: Mapped[str | None] = mapped_column(String(12))    # effective | ineffective
+    effectiveness_numbers: Mapped[dict | None] = mapped_column(JSON)
+    effectiveness_signed_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class Resolution(Prov, Base):
@@ -518,6 +579,15 @@ class Resolution(Prov, Base):
     flags: Mapped[list | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(16), default="proposed")
     proposed_by: Mapped[str | None] = mapped_column(String(64))
+    origin: Mapped[str] = mapped_column(String(12), default="complaint")   # complaint | proactive
+    qty: Mapped[int | None] = mapped_column(Integer)
+    value: Mapped[float | None] = mapped_column(Float)
+    approved_by: Mapped[str | None] = mapped_column(String(64))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    waived_by: Mapped[str | None] = mapped_column(String(64))
+    waive_reason: Mapped[str | None] = mapped_column(Text)
+    customer_response: Mapped[str | None] = mapped_column(Text)
+    needs_contact: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Approval(Prov, Base):
@@ -529,6 +599,7 @@ class Approval(Prov, Base):
     subject_type: Mapped[str] = mapped_column(String(32), default="resolution")
     subject_id: Mapped[str | None] = mapped_column(String(36))
     approver: Mapped[str] = mapped_column(String(64))
+    role: Mapped[str | None] = mapped_column(String(8))
     decision: Mapped[str] = mapped_column(String(10))
     reason: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
@@ -540,8 +611,19 @@ class Draft(Prov, Base):
     incident_id: Mapped[str | None] = fk("incident", nullable=True)
     kind: Mapped[str] = mapped_column(String(32))
     body: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(16), default="draft")
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft|approved|sent|send_failed
     generator: Mapped[str] = mapped_column(String(32), default="template")
+    complaint_id: Mapped[str | None] = fk("complaint", nullable=True)
+    customer_id: Mapped[str | None] = fk("customer", nullable=True)
+    subject: Mapped[str | None] = mapped_column(String(256))
+    facts: Mapped[dict | None] = mapped_column(JSON)
+    template_body: Mapped[str | None] = mapped_column(Text)   # deterministic text before any LLM wording
+    approved_by: Mapped[str | None] = mapped_column(String(64))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sent_by: Mapped[str | None] = mapped_column(String(64))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    send_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    send_error: Mapped[str | None] = mapped_column(Text)
 
 
 class Alert(Prov, Base):
@@ -552,6 +634,29 @@ class Alert(Prov, Base):
     incident_id: Mapped[str | None] = fk("incident", nullable=True)
     complaint_id: Mapped[str | None] = fk("complaint", nullable=True)
     acknowledged_by: Mapped[str | None] = mapped_column(String(64))
+    target_role: Mapped[str | None] = mapped_column(String(8))
+    dedupe_key: Mapped[str | None] = mapped_column(String(128), unique=True)
+
+
+class ApprovalTask(Prov, Base):
+    """Something awaiting a human decision: containment, safety review, library proposal,
+    manual review. Creating one never changes anything outside ZeroTrace (gate H2)."""
+    __tablename__ = "approval_task"
+    __table_args__ = (CheckConstraint(
+        "status IN ('pending','approved','rejected','acknowledged')", name="ck_apptask_status"),)
+    kind: Mapped[str] = mapped_column(String(24), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    complaint_id: Mapped[str | None] = fk("complaint", nullable=True)
+    resolution_id: Mapped[str | None] = fk("resolution", nullable=True)
+    assigned_role: Mapped[str] = mapped_column(String(8), default="QM")
+    urgent: Mapped[bool] = mapped_column(Boolean, default=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    payload: Mapped[dict | None] = mapped_column(JSON)
+    decided_by: Mapped[str | None] = mapped_column(String(64))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class Checklist(Prov, Base):

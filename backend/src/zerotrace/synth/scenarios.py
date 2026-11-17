@@ -263,6 +263,16 @@ def _scenario2(ds: Dataset, rng: random.Random) -> None:
     lo_s, hi_s = S2_CAPPER_WINDOW
     t_lo = prod_day.replace(hour=int(lo_s[:2]), minute=int(lo_s[3:]))
     t_hi = prod_day.replace(hour=int(hi_s[:2]), minute=int(hi_s[3:]))
+    # capper unit counter: the log records which serial was being capped at each minute. It is
+    # piecewise linear through the generator's known anchors (the system reads it, never derives it).
+    anchors = [(start, 4000), (t_lo, S2_SERIAL_WINDOW[0]), (t_hi, S2_SERIAL_WINDOW[1]), (end, 4999)]
+
+    def serial_at(ts: datetime) -> int:
+        for (t0, n0), (t1, n1) in zip(anchors, anchors[1:], strict=False):
+            if t0 <= ts <= t1:
+                return round(n0 + (n1 - n0) * (ts - t0) / (t1 - t0))
+        return anchors[-1][1]
+
     t = start
     while t <= end:
         for head in (1, 2, 3, 4):
@@ -273,7 +283,7 @@ def _scenario2(ds: Dataset, rng: random.Random) -> None:
                 "lot_code": "", "supplier_code": "", "run_ref": "R-L3-1207",
                 "parameter": f"capper_head_{head}_torque", "value": round(val, 3),
                 "unit": "N.m", "spec_min": 1.2, "spec_max": 1.8, "tested_at": _fmt(t),
-                "scenario": "s2"})
+                "serial_at": serial_at(t), "scenario": "s2"})
         t += timedelta(minutes=1)
 
     # B310 deliveries by serial range. Window 4410-4730 split into 16 customers.

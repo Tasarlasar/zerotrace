@@ -1,0 +1,10 @@
+Subject: Our investigation has finished: {product_name}
+Dear {customer_name},
+
+Our investigation into the reports about {product_name} is complete. {cause_sentence}
+
+{closing_remedy}
+
+Thank you for your patience. Please reply if anything is still unresolved.
+
+Customer care team

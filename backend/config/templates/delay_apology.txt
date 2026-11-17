@@ -1,0 +1,6 @@
+Subject: Sorry for the delay: {product_name}
+Dear {customer_name},
+
+We are sorry that you have waited longer than we promised for news about your report ({complaint_ref}). We are still working on it and will write to you again by {next_update_date}.
+
+Customer care team

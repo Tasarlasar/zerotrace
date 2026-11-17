@@ -18,6 +18,7 @@ from zerotrace.models import (
     Complaint,
     ComplaintBatchLink,
     Customer,
+    Evidence,
     IncidentScope,
     MaterialLot,
     Product,
@@ -121,22 +122,34 @@ def build_scope(session: Session, incident_id: str) -> dict:
         basis["product_id"] = b.product_id
         add("batch", bid, st, basis)
 
-    # serial ranges (FR-034)
+    # serial ranges (FR-034). A process-log window attached as evidence by a person widens the
+    # potential range; everything outside it stays unverified, never cleared.
+    log_windows = [e for e in session.scalars(select(Evidence).where(
+        Evidence.incident_id == incident_id, Evidence.source_kind == "process_log"))
+        if (e.data or {}).get("serial_from") is not None]
     serial_info = []
     for bid in firm_batches:
         cs = [complaints[c] for c, bs in firm_by_c.items() if bid in bs]
         sr = suspect_range(session, bid, cs)
         if sr:
+            wins = [e for e in log_windows if e.data.get("run_id") == sr["run_id"]]
+            sr["potential_from"] = min([sr["from"]] + [e.data["serial_from"] for e in wins])
+            sr["potential_to"] = max([sr["to"]] + [e.data["serial_to"] for e in wins])
+            sr["widened_by"] = [e.id for e in wins]
             serial_info.append(sr)
+            pf, pt = sr["potential_from"], sr["potential_to"]
+            note = ("min..max of customer-reported serials; units outside stay unverified" if not wins else
+                    "complaint serials widened by the attached process-log window; units outside stay unverified")
             add("serial_range", bid, "potential",
-                {**sr, "note": "min..max of customer-reported serials; units outside stay unverified"})
+                {**sr, "complaint_from": sr["from"], "complaint_to": sr["to"], "from": pf, "to": pt,
+                 "basis": sr["basis"] + [f"evidence:{e.id}" for e in wins], "note": note})
             lo, hi = sr["batch_range"]
-            if sr["from"] > lo:
-                add("serial_range", bid, "unverified", {"from": lo, "to": sr["from"] - 1,
+            if pf > lo:
+                add("serial_range", bid, "unverified", {"from": lo, "to": pf - 1,
                                                          "batch_code": sr["batch_code"],
                                                          "basis": [f"batch:{bid}"]})
-            if sr["to"] < hi:
-                add("serial_range", bid, "unverified", {"from": sr["to"] + 1, "to": hi,
+            if pt < hi:
+                add("serial_range", bid, "unverified", {"from": pt + 1, "to": hi,
                                                          "batch_code": sr["batch_code"],
                                                          "basis": [f"batch:{bid}"]})
 
@@ -153,7 +166,7 @@ def build_scope(session: Session, incident_id: str) -> dict:
                                                     else "unverified")
         sr = next((x for x in serial_info if x["batch_id"] == d["batch_id"]), None)
         if sr and d["serial_from"] is not None and not complained_on_it and (
-                d["serial_to"] < sr["from"] or d["serial_from"] > sr["to"]):
+                d["serial_to"] < sr["potential_from"] or d["serial_from"] > sr["potential_to"]):
             dst = "unverified"          # outside the suspect serial range: not cleared, not implicated
         add("delivery", d["delivery_line_id"], dst,
             {"delivery_ref": d["delivery_ref"], "customer_ref": d["customer_ref"],

@@ -1,0 +1,12 @@
+Subject: Update on your report about {product_name}
+Dear {customer_name},
+
+Here is where we are with your report ({complaint_ref}).
+
+What we know: {known}
+What we do not know yet: {unknown}
+What happens next: {next_steps}
+
+Our next update will reach you by {next_update_date}.
+
+Customer care team

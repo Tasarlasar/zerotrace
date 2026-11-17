@@ -171,7 +171,8 @@ def _load_tag(session: Session, directory: Path, tag: str, job_id: str,
             "production_run_id": run[r["run_ref"]] if r["run_ref"] else None,
             "parameter": r["parameter"], "value": _f(r["value"]), "unit": _s(r["unit"]),
             "spec_min": _f(r["spec_min"]), "spec_max": _f(r["spec_max"]),
-            "tested_at": _d(r["tested_at"])})
+            "tested_at": _d(r["tested_at"]),
+            "context": {"serial_at": _i(r["serial_at"])} if _s(r.get("serial_at")) else None})
     put("quality_tests", QualityTest, tests)
     put("shipment_volume", ShipmentVolume, [{
         "product_id": prod[r["product_code"]], "period": r["period"], "units": int(r["units"]),

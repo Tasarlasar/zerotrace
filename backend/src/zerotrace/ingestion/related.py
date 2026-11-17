@@ -194,7 +194,9 @@ def _load(session: Session, kind: str, r: dict, L: Lookups, system: str, job_id:
             raise Reject("quality test names no batch, lot or run")
         e = QualityTest(kind=_s(r.get("kind")) or "test", parameter=_s(r.get("parameter")),
                         value=_f(r.get("value")), unit=_s(r.get("unit")), spec_min=_f(r.get("spec_min")),
-                        spec_max=_f(r.get("spec_max")), tested_at=_d(r.get("tested_at")), **refs, **meta)
+                        spec_max=_f(r.get("spec_max")), tested_at=_d(r.get("tested_at")),
+                        context=({"serial_at": _i(r.get("serial_at"))} if _s(r.get("serial_at")) else None),
+                        **refs, **meta)
         session.add(e)
         session.flush()
     elif kind == "corrective_action":

@@ -1,0 +1,8 @@
+Subject: We have received your report about {product_name}
+Dear {customer_name},
+
+Thank you for telling us about {product_name}. We received your report ({complaint_ref}) on {received_date} and a person on our customer team is looking at it now.
+{situation}
+We will write to you again by {next_update_date}, or sooner if we learn something important.
+
+Customer care team

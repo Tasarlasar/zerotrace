@@ -17,3 +17,6 @@ uncertainty_weights:
   unverified_exposure_share: 0.10
 uncertainty_labels: {low_below: 0.25, high_above: 0.50}
 queue_sort_u_factor: 10
+# Assumption: a complaint with no usable category is scored as functional_major, so missing
+# classification never lowers severity (gate H5).
+unclassified_severity: functional_major

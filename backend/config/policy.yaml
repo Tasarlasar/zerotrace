@@ -1,24 +1,86 @@
 # TRD section 9. Values are defaults to be set by ABT-CPD. Humans approve every remedy.
+# Conditions use the small declarative language in zerotrace/expr.py (facts, never code).
 tiers:
-  "0": {description: Acknowledgement and information only, cap: null, approver: CSA}
+  "0": {description: Acknowledgement and information only, approver: CSA}
   "1": {description: Replacement or refund for affected units, cap_value: 100, cap_units: 2, approver: CSA}
-  "2": {description: Higher-value replacement or credit, cap_value: 1000, approver: CSL_or_QM}
-  "3": {description: Large or consequential claims, above: 1000, approver: commercial_with_QM}
-  S: {description: Safety-critical, approver: QM_immediately}
+  "2": {description: Higher-value replacement or credit, cap_value: 1000, approver: QM (customer service lead role not defined yet)}
+  "3": {description: Large or consequential claims, above: 1000, approver: QM and commercial authority (both required)}
+  S: {description: Safety-critical, approver: QM after safety review}
+defaults:
+  claim_qty: 1            # assumption: a complaint concerns one unit unless a person records otherwise
+claims:
+  repeat_window_days: 90
 rules:
-  R-001: {when: safety_flag, outcome: tier S; block drafts; urgent QM task}
-  R-010: {when: batch confirmed in open incident with confirmed impact and value within tier 1 cap, outcome: tier 1 replacement or refund}
-  R-011: {when: batch impact potential or unverified and value within tier 1 cap, outcome: tier 1 wording that does not assert cause}
-  R-020: {when: value in tier 2 range or quantity above 2 units, outcome: tier 2}
-  R-030: {when: 3 or more claims in 90 days, outcome: flag repeat_claimant}
-  R-031: {when: claimed value exceeds delivery record value, outcome: flag value_mismatch}
-  R-040: {when: incident in scope and customer has not complained, outcome: proactive outreach draft}
-  R-050: {when: unknown cause and customer asks for update, outcome: interim update draft}
-  R-060: {when: incident reaches CauseVerified, outcome: closure update draft for customers in scope}
+  R-001:
+    kind: tier
+    when: {fact: safety_flag}
+    outcome: {tier: S, option: safety_review, block_drafts: true, urgent_task: true}
+    text: Safety flag. Tier S, drafts blocked, urgent QM task.
+  R-021:
+    kind: tier
+    when: {fact: above_tier2}
+    outcome: {tier: "3", option: negotiated_remedy}
+    text: Value above the tier 2 cap. Tier 3, needs QM and commercial authority.
+  R-020:
+    kind: tier
+    when: {fact: in_tier2_range}
+    outcome: {tier: "2", option: replacement_refund_or_credit}
+    text: Value in tier 2 range or quantity above the tier 1 unit cap. Tier 2.
+  R-010:
+    kind: tier
+    when:
+      all:
+        - {fact: incident_open}
+        - {fact: batch_impact, op: eq, value: confirmed}
+        - {fact: within_tier1}
+    outcome: {tier: "1", option: replacement_or_refund, wording: no_cause, proof_required: false}
+    text: Batch confirmed in an open incident with confirmed impact, within the tier 1 cap. No proof requested.
+  R-011:
+    kind: tier
+    when:
+      all:
+        - {fact: incident_open}
+        - {fact: batch_impact, op: in, value: [potential, unverified]}
+        - {fact: within_tier1}
+    outcome: {tier: "1", option: replacement_or_refund, wording: no_cause, proof_required: false}
+    text: Batch impact potential or unverified, within the tier 1 cap. Wording does not assert a cause.
+  R-030:
+    kind: flag
+    when: {fact: claims_90d, op: ge, value: 3}
+    outcome: {flag: repeat_claimant}
+    text: Three or more claims in the last 90 days. Shown to the approver. Tier unchanged.
+  R-031:
+    kind: flag
+    when: {fact: value_mismatch}
+    outcome: {flag: value_mismatch}
+    text: Claimed value exceeds the delivery record value for the batch. Tier unchanged.
+  R-040:
+    kind: event
+    when:
+      all:
+        - {fact: incident_in_scope}
+        - {not: {fact: customer_complained}}
+    outcome: {origin: proactive, draft: proactive_outreach, tier_by_value: true}
+    text: Customer is in an incident's scope and has not complained. Proactive outreach draft.
+  R-050:
+    kind: event
+    when:
+      all:
+        - {not: {fact: cause_verified}}
+        - {fact: update_due}
+    outcome: {draft: interim_update}
+    text: Incident cause unknown and an update is due or requested. Interim update draft with next-update date.
+  R-060:
+    kind: event
+    when: {fact: cause_verified}
+    outcome: {draft: closure}
+    text: Incident reached CauseVerified. Closure update draft for every customer in scope.
 service_levels:
   acknowledge_business_hours: 4
   acknowledge_safety_hours: 1
+  alert_at_fraction: 0.75
   remedy_proposal_business_days: 1
   remedy_offer_business_hours: 4
   interim_update_business_days: 3
   fulfilment_business_days: 3
+business_hours: {start: "09:00", end: "17:00", days: [0, 1, 2, 3, 4]}

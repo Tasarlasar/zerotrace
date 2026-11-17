@@ -148,7 +148,7 @@ def cmd_replay(args: argparse.Namespace) -> int:
     import numpy as np
 
     from zerotrace.correlation.incidents import incident_members, incident_score
-    from zerotrace.models import Complaint, Incident
+    from zerotrace.models import Complaint, Incident, Resolution
     from zerotrace.nlp.pipeline import ingest_and_process, load_models
     engine = make_engine(args.db)
     secs: list[float] = []
@@ -168,6 +168,9 @@ def cmd_replay(args: argparse.Namespace) -> int:
                   for x in incident_members(s, inc.id)]
             print(f"incident {inc.id[:8]} score={incident_score(s, inc.id)} novel={inc.novelty_flag} members={sorted(ms)}")
             if any(x.startswith("C-S") and "-BG-" not in x for x in ms):
+                print(f"    risk={inc.risk_score} band={inc.risk_band} uncertainty={inc.uncertainty} "
+                      f"(config v{inc.risk_config_version}, remedies proposed and blocked: "
+                      f"{s.scalar(select(func.count()).select_from(Resolution).where(Resolution.incident_id == inc.id))})")
                 for x in incident_members(s, inc.id):
                     print(f"    {s.get(Complaint, x.complaint_id).source_id:8s} {x.membership:13s} "
                           f"{x.link_score}  {(x.explanation or {}).get('summary')}")

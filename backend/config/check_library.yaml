@@ -1,0 +1,1124 @@
+# Seed check library (TRD 8.2). Weights are starting assumptions to be tuned with ABT-CPD QA.
+version: 1
+domain_order:
+- materials
+- supplier_change_control
+- equipment
+- process_parameters
+- packaging
+- people_shift
+- environment
+- storage_transport
+- cross_cutting
+data_owners:
+  process_log: production supervisor
+  change_notice: purchasing / supplier quality
+  test_results: QC laboratory
+  maintenance: maintenance
+  lot_certs: stores / supplier quality
+  environment: QA / facilities
+  roster: production planning
+  storage: logistics
+  audit: supplier quality
+  batch_records: production supervisor
+checks:
+- code: MAT-01
+  domain: materials
+  title: Compare raw-material lot certificates for all lots in scope
+  owner_role: QI
+  evidence_required: Certificates of analysis per lot
+  expected_result: All lots within specification and consistent with previous lots
+  typical_minutes: 45
+  effort: 0.6
+  symptoms:
+    contamination: 1.0
+    sensory: 0.7
+    product_quality_deviation: 0.8
+    physical_defect: 0.3
+    '*': 0.4
+  scope_entities:
+  - material_lot
+  data_source: lot_certs
+  yield_prior: 0.45
+  why: Reported symptoms ({symptoms}) can originate in an input material, so every lot used in the affected runs is compared.
+  why_if:
+  - when: &id001
+      fact: shared_lot
+    text: The affected batches share material lot {shared_lots}. Its certificate is compared with earlier lots.
+- code: MAT-02
+  domain: materials
+  title: Incoming-inspection retest on retained samples of in-scope lots
+  owner_role: QI
+  evidence_required: Retest report on retained lot samples
+  expected_result: Retest agrees with the certificate
+  typical_minutes: 120
+  effort: 0.4
+  symptoms:
+    contamination: 1.0
+    sensory: 0.8
+    product_quality_deviation: 0.9
+    '*': 0.3
+  scope_entities:
+  - material_lot
+  - supplier
+  data_source: test_results
+  yield_prior: 0.5
+  why: A retest of retained samples shows whether the lot itself was out of specification for {symptoms}.
+  why_if:
+  - when: *id001
+    text: Lot {shared_lots} is shared by the affected batches. A retest of its retained sample tests the lot directly.
+- code: MAT-03
+  domain: materials
+  title: Check for new or unusual material lots in the run
+  owner_role: QI
+  evidence_required: Run material list with first-use flags
+  expected_result: No first-use or unusual lots, or each one explained
+  typical_minutes: 20
+  effort: 0.8
+  symptoms:
+    contamination: 0.9
+    '*': 0.6
+  scope_entities:
+  - material_lot
+  - production_run
+  data_source: none
+  yield_prior: 0.4
+  why: A first-use or unusual lot is a common upstream change for {symptoms}.
+- code: MAT-04
+  domain: materials
+  title: Storage conditions and age of material lots at time of use
+  owner_role: PS
+  evidence_required: Stores and FIFO records
+  expected_result: Within shelf life and storage limits
+  typical_minutes: 30
+  effort: 0.6
+  symptoms:
+    sensory: 0.8
+    infestation: 0.8
+    product_quality_deviation: 0.7
+    '*': 0.3
+  scope_entities:
+  - material_lot
+  data_source: storage
+  yield_prior: 0.3
+  why: Aged or badly stored material can cause {symptoms}.
+- code: MAT-05
+  domain: materials
+  title: Identify other batches and products made with the same material lot
+  owner_role: QI
+  evidence_required: Forward trace from the lot
+  expected_result: List of all batches, deliveries and customers that received the lot
+  typical_minutes: 15
+  effort: 0.9
+  symptoms:
+    '*': 0.7
+  scope_entities:
+  - material_lot
+  data_source: none
+  yield_prior: 0.4
+  why: The incident may be wider than the complaints received. The lot's other batches need to be known.
+  applicability: *id001
+- code: MAT-06
+  domain: materials
+  title: Compare the formulation and bill of materials with the approved recipe
+  owner_role: QI
+  evidence_required: Batch record and approved recipe
+  expected_result: No unapproved substitution or quantity deviation
+  typical_minutes: 40
+  effort: 0.6
+  symptoms:
+    product_quality_deviation: 1.0
+    sensory: 0.7
+    weight_quantity: 0.5
+    '*': 0.3
+  scope_entities:
+  - production_run
+  data_source: batch_records
+  yield_prior: 0.35
+  why: A recipe deviation can cause {symptoms}.
+- code: MAT-07
+  domain: materials
+  title: Cross-contact and allergen changeover verification of lots in the run
+  owner_role: QI
+  evidence_required: Changeover verification and allergen records
+  expected_result: Verification signed and complete
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    contamination: 0.9
+    '*': 0.3
+  scope_entities:
+  - production_run
+  data_source: maintenance
+  yield_prior: 0.25
+  why: Cross-contact from a previous product can cause {symptoms}.
+- code: MAT-08
+  domain: materials
+  title: Identify the foreign matter or residue in returned customer samples (lab identification)
+  owner_role: QI
+  evidence_required: Lab identification report
+  expected_result: Material identified and matched or excluded against in-plant materials
+  typical_minutes: 180
+  effort: 0.5
+  symptoms:
+    contamination: 1.0
+    sensory: 0.5
+    physical_defect: 0.4
+    '*': 0.2
+  scope_entities:
+  - batch
+  data_source: test_results
+  yield_prior: 0.5
+  why: Identifying what the particles or residue are narrows the source faster than any other single check for {symptoms}.
+- code: SUP-01
+  domain: supplier_change_control
+  title: Review supplier process, ingredient, site or chemical change notices for in-scope lots
+  owner_role: QI
+  evidence_required: Supplier change-control records
+  expected_result: Every change notice assessed for effect on the product
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    contamination: 1.0
+    sensory: 0.8
+    product_quality_deviation: 0.8
+    physical_defect: 0.4
+    packaging: 0.4
+    process_related: 0.3
+    '*': 0.3
+  scope_entities:
+  - supplier
+  data_source: change_notice
+  yield_prior: 0.5
+  why: A supplier change that incoming inspection does not cover can produce {symptoms}.
+  why_if:
+  - when:
+      fact: shared_supplier
+    text: The affected batches trace to supplier {suppliers} (lot {shared_lots}). Change notices for that supplier are the first record to read.
+- code: SUP-02
+  domain: supplier_change_control
+  title: Supplier audit status and last audit findings
+  owner_role: QI
+  evidence_required: Supplier audit report
+  expected_result: Audit current, no open major findings
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    '*': 0.3
+  scope_entities:
+  - supplier
+  data_source: audit
+  yield_prior: 0.2
+  why: Audit status shows how well the supplier's changes are controlled.
+  applicability:
+    fact: shared_supplier
+- code: SUP-03
+  domain: supplier_change_control
+  title: Does incoming inspection cover the attribute that could have changed?
+  owner_role: QI
+  evidence_required: Incoming inspection plan
+  expected_result: Inspection plan covers the changed attribute, or the gap is recorded
+  typical_minutes: 20
+  effort: 0.8
+  symptoms:
+    contamination: 0.9
+    sensory: 0.7
+    '*': 0.3
+  scope_entities:
+  - supplier
+  data_source: none
+  yield_prior: 0.3
+  why: If inspection does not test the changed attribute, a supplier change passes unseen.
+- code: SUP-04
+  domain: supplier_change_control
+  title: Compare supplier certificates of analysis with the previous 5 lots
+  owner_role: QI
+  evidence_required: Certificates of the last 6 lots
+  expected_result: No shift in reported values
+  typical_minutes: 40
+  effort: 0.6
+  symptoms:
+    product_quality_deviation: 1.0
+    contamination: 0.8
+    sensory: 0.7
+    '*': 0.3
+  scope_entities:
+  - supplier
+  - material_lot
+  data_source: lot_certs
+  yield_prior: 0.35
+  why: A shift in certificate values across lots can be the first sign of a supplier process change.
+- code: SUP-05
+  domain: supplier_change_control
+  title: Ask the supplier about deviations, rework or equipment issues in the production window
+  owner_role: QI
+  evidence_required: Written supplier reply
+  expected_result: Supplier confirms no deviation, or describes it
+  typical_minutes: 30
+  effort: 0.8
+  symptoms:
+    contamination: 0.8
+    '*': 0.3
+  scope_entities:
+  - supplier
+  data_source: none
+  yield_prior: 0.3
+  why: The supplier is the only source for events that never appear in ZeroTrace's records.
+- code: SUP-06
+  domain: supplier_change_control
+  title: Do other customers or sites of this supplier report the same defect?
+  owner_role: QI
+  evidence_required: Supplier or industry reports
+  expected_result: No similar reports, or reports attached
+  typical_minutes: 30
+  effort: 0.6
+  symptoms:
+    '*': 0.3
+  scope_entities:
+  - supplier
+  data_source: none
+  yield_prior: 0.2
+  why: Other users of the same supplier lot can confirm or exclude the supplier as the source.
+  applicability:
+    fact: shared_supplier
+- code: EQP-01
+  domain: equipment
+  title: Changeover, cleaning and maintenance records for the line in the time window
+  owner_role: PS
+  evidence_required: Line maintenance and changeover log
+  expected_result: Changeover verified, maintenance completed on schedule
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    process_related: 0.9
+    packaging: 0.8
+    physical_defect: 0.8
+    contamination: 0.8
+    weight_quantity: 0.7
+    '*': 0.4
+  scope_entities:
+  - line
+  - equipment
+  data_source: maintenance
+  yield_prior: 0.5
+  why: 'A changeover or maintenance event on the line can cause {symptoms}. Line(s): {lines}.'
+- code: EQP-02
+  domain: equipment
+  title: Calibration records of instruments and heads used (scales, torque, temperature)
+  owner_role: PS
+  evidence_required: Calibration certificates
+  expected_result: All instruments in calibration
+  typical_minutes: 25
+  effort: 0.4
+  symptoms:
+    process_related: 0.8
+    weight_quantity: 1.0
+    product_quality_deviation: 0.6
+    '*': 0.3
+  scope_entities:
+  - equipment
+  data_source: maintenance
+  yield_prior: 0.4
+  why: An instrument out of calibration can let a defect pass or create one.
+- code: EQP-03
+  domain: equipment
+  title: Sieve, magnet or filter integrity and catch inspection
+  owner_role: PS
+  evidence_required: Inspection record and photo of catch
+  expected_result: Screens intact; catch explained
+  typical_minutes: 20
+  effort: 0.5
+  symptoms:
+    contamination: 1.0
+    physical_defect: 0.6
+    '*': 0.2
+  scope_entities:
+  - equipment
+  - production_run
+  data_source: none
+  yield_prior: 0.5
+  why: 'Foreign matter in the product points to a failed or missing barrier on the line. Equipment: {equipment}.'
+- code: EQP-04
+  domain: equipment
+  title: Inspect equipment contact surfaces for wear, flaking or residue
+  owner_role: PS
+  evidence_required: Inspection record
+  expected_result: No wear or residue on product-contact parts
+  typical_minutes: 30
+  effort: 0.6
+  symptoms:
+    contamination: 0.9
+    physical_defect: 0.7
+    '*': 0.2
+  scope_entities:
+  - equipment
+  data_source: none
+  yield_prior: 0.3
+  why: Worn contact parts shed material into the product.
+- code: EQP-05
+  domain: equipment
+  title: Lubricant, coolant or cleaning-chemical leaks or changes near the product path
+  owner_role: PS
+  evidence_required: Maintenance note and product list
+  expected_result: No leak or change of chemical
+  typical_minutes: 25
+  effort: 0.6
+  symptoms:
+    contamination: 0.8
+    sensory: 0.7
+    '*': 0.2
+  scope_entities:
+  - equipment
+  - line
+  data_source: maintenance
+  yield_prior: 0.3
+  why: A leak or a changed chemical near the product path can cause {symptoms}.
+- code: EQP-06
+  domain: equipment
+  title: Metal detector or X-ray reject log for the run
+  owner_role: PS
+  evidence_required: Reject log
+  expected_result: Reject rate normal, test pieces passed
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    contamination: 0.9
+    physical_defect: 0.5
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: none
+  yield_prior: 0.3
+  why: The reject log shows whether the foreign-matter barrier was working during the run.
+- code: EQP-07
+  domain: equipment
+  title: 'Other products run on the same equipment in the period: any similar complaints?'
+  owner_role: QI
+  evidence_required: Complaint search by equipment
+  expected_result: Result recorded
+  typical_minutes: 20
+  effort: 0.8
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - equipment
+  - line
+  data_source: none
+  yield_prior: 0.35
+  why: Similar complaints on other products from the same equipment would point to the equipment.
+- code: EQP-08
+  domain: equipment
+  title: Recent equipment repairs, part replacements or software changes
+  owner_role: PS
+  evidence_required: Work orders
+  expected_result: No change, or change assessed
+  typical_minutes: 25
+  effort: 0.6
+  symptoms:
+    process_related: 0.8
+    packaging: 0.7
+    weight_quantity: 0.8
+    '*': 0.4
+  scope_entities:
+  - equipment
+  data_source: maintenance
+  yield_prior: 0.35
+  why: A recent repair or change on equipment ({equipment}) can start a new defect.
+- code: EQP-09
+  domain: equipment
+  title: Closing head, chuck and torque tool condition
+  owner_role: PS
+  evidence_required: Inspection record
+  expected_result: Heads within wear limits
+  typical_minutes: 20
+  effort: 0.5
+  symptoms:
+    process_related: 0.8
+    packaging: 0.8
+    '*': 0.2
+  scope_entities:
+  - equipment
+  data_source: none
+  yield_prior: 0.3
+  why: Worn closing heads cause loose or leaking closures.
+  applicability:
+    any:
+    - fact: terms
+      op: contains
+      value: cap loose
+    - fact: terms
+      op: contains
+      value: leak
+    - fact: terms
+      op: contains
+      value: seal
+- code: PRC-01
+  domain: process_parameters
+  title: Pull capper and closure torque and parameter logs for the run and compare with spec limits
+  owner_role: PS
+  evidence_required: Parameter log export for the run
+  expected_result: All readings within specification limits
+  typical_minutes: 25
+  effort: 0.7
+  symptoms:
+    process_related: 1.0
+    packaging: 0.8
+    weight_quantity: 0.6
+    '*': 0.4
+  scope_entities:
+  - production_run
+  data_source: process_log
+  yield_prior: 0.6
+  why: 'Closure torque and similar parameters are logged per run. Out-of-limit readings would explain {symptoms}. Run(s): {runs}.'
+- code: PRC-02
+  domain: process_parameters
+  title: Compare run parameters (temperature, mixing time, fill weight) with the previous 10 runs; check for drift
+  owner_role: QI
+  evidence_required: Parameter trend for 11 runs
+  expected_result: No drift or step change
+  typical_minutes: 45
+  effort: 0.3
+  symptoms:
+    process_related: 0.8
+    product_quality_deviation: 0.9
+    weight_quantity: 0.8
+    sensory: 0.6
+    '*': 0.3
+  scope_entities:
+  - production_run
+  data_source: process_log
+  yield_prior: 0.3
+  why: A drift against recent runs shows a gradual process change for {symptoms}.
+- code: PRC-03
+  domain: process_parameters
+  title: Parameter excursions and alarms during the run window
+  owner_role: PS
+  evidence_required: Alarm log
+  expected_result: Every excursion explained
+  typical_minutes: 30
+  effort: 0.4
+  symptoms:
+    process_related: 0.8
+    product_quality_deviation: 0.8
+    '*': 0.3
+  scope_entities:
+  - production_run
+  data_source: process_log
+  yield_prior: 0.3
+  why: An alarm or excursion during the run is a candidate cause for {symptoms}.
+- code: PRC-04
+  domain: process_parameters
+  title: Fill weight and checkweigher records against specification
+  owner_role: PS
+  evidence_required: Checkweigher records
+  expected_result: Weights within limits
+  typical_minutes: 20
+  effort: 0.6
+  symptoms:
+    weight_quantity: 1.0
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: process_log
+  yield_prior: 0.4
+  why: Under- or overfill is checked against the checkweigher record.
+- code: PRC-05
+  domain: process_parameters
+  title: Mixing time, order of addition and batch sheet compliance
+  owner_role: PS
+  evidence_required: Signed batch sheet
+  expected_result: Batch sheet matches the procedure
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    product_quality_deviation: 0.9
+    sensory: 0.8
+    contamination: 0.6
+    process_related: 0.7
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: batch_records
+  yield_prior: 0.3
+  why: A change in mixing or addition order can cause {symptoms}.
+- code: PRC-06
+  domain: process_parameters
+  title: Filling and sealing temperature and pressure logs
+  owner_role: PS
+  evidence_required: Sealing logs
+  expected_result: Within specification
+  typical_minutes: 25
+  effort: 0.5
+  symptoms:
+    packaging: 0.9
+    process_related: 0.7
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: process_log
+  yield_prior: 0.3
+  why: Seal quality depends on temperature and pressure during sealing.
+- code: PRC-07
+  domain: process_parameters
+  title: Coding and labelling verification (date code, label content)
+  owner_role: PS
+  evidence_required: Coding verification records
+  expected_result: Codes and labels correct
+  typical_minutes: 15
+  effort: 0.8
+  symptoms:
+    packaging: 0.7
+    process_related: 0.7
+    customer_specific: 0.6
+    '*': 0.2
+  scope_entities:
+  - batch
+  data_source: none
+  yield_prior: 0.3
+  why: Printed codes and labels link the complaint to the right batch and show label faults.
+- code: PRC-08
+  domain: process_parameters
+  title: In-process test results against specification across the run
+  owner_role: QI
+  evidence_required: In-process test records
+  expected_result: All results within specification
+  typical_minutes: 30
+  effort: 0.6
+  symptoms:
+    product_quality_deviation: 1.0
+    sensory: 0.7
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: test_results
+  yield_prior: 0.35
+  why: In-process tests show whether the product met specification when it was made.
+- code: PRC-09
+  domain: process_parameters
+  title: Release test and retained-sample results for the affected batches
+  owner_role: QI
+  evidence_required: Release test report
+  expected_result: Results within specification, retained samples available
+  typical_minutes: 25
+  effort: 0.7
+  symptoms:
+    product_quality_deviation: 1.0
+    '*': 0.4
+  scope_entities:
+  - batch
+  data_source: test_results
+  yield_prior: 0.35
+  why: Release results show what was known about the batch before it shipped.
+- code: PRC-10
+  domain: process_parameters
+  title: Rework or reprocessing records in the run
+  owner_role: PS
+  evidence_required: Rework log
+  expected_result: No rework, or rework assessed
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    contamination: 0.7
+    product_quality_deviation: 0.7
+    sensory: 0.6
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: batch_records
+  yield_prior: 0.25
+  why: Reworked material can carry defects from an earlier batch.
+- code: PRC-11
+  domain: process_parameters
+  title: 'Internal change-control log: recipe, line settings or specification changes in the last 60 days'
+  owner_role: QM
+  evidence_required: Change-control log
+  expected_result: Each change assessed
+  typical_minutes: 25
+  effort: 0.7
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - production_run
+  - line
+  data_source: batch_records
+  yield_prior: 0.3
+  why: A recent internal change is a common starting point for a new defect.
+- code: PKG-01
+  domain: packaging
+  title: Closure and cap packaging lot and supplier
+  owner_role: QI
+  evidence_required: Packaging lot record and supplier certificate
+  expected_result: Lot conforms; no recent supplier change
+  typical_minutes: 30
+  effort: 0.7
+  symptoms:
+    packaging: 1.0
+    process_related: 0.7
+    physical_defect: 0.5
+    '*': 0.3
+  scope_entities:
+  - production_run
+  data_source: lot_certs
+  yield_prior: 0.5
+  why: A packaging component lot can cause {symptoms}. The lots used in run(s) {runs} are checked.
+- code: PKG-02
+  domain: packaging
+  title: Seal integrity and labelling checks on retained units
+  owner_role: QI
+  evidence_required: Retained-sample test report
+  expected_result: Seals intact, labels correct
+  typical_minutes: 30
+  effort: 0.7
+  symptoms:
+    packaging: 1.0
+    process_related: 0.6
+    '*': 0.2
+  scope_entities:
+  - batch
+  data_source: none
+  yield_prior: 0.45
+  why: Retained units show whether the packaging fault was present at release.
+- code: PKG-03
+  domain: packaging
+  title: Pack-line settings and recent changes (sealing jaws, glue, conveyor)
+  owner_role: PS
+  evidence_required: Line settings sheet
+  expected_result: Settings match the standard
+  typical_minutes: 20
+  effort: 0.5
+  symptoms:
+    packaging: 0.9
+    process_related: 0.5
+    '*': 0.2
+  scope_entities:
+  - line
+  data_source: maintenance
+  yield_prior: 0.4
+  why: Pack-line settings on {lines} decide seal and wrap quality.
+- code: PKG-04
+  domain: packaging
+  title: Packaging material specification against the approved drawing
+  owner_role: QI
+  evidence_required: Dimensional check
+  expected_result: Within tolerance
+  typical_minutes: 40
+  effort: 0.5
+  symptoms:
+    packaging: 0.9
+    physical_defect: 0.8
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: lot_certs
+  yield_prior: 0.3
+  why: Out-of-tolerance packaging can cause {symptoms}.
+- code: PKG-05
+  domain: packaging
+  title: Case packing, palletising and wrap pattern review
+  owner_role: PS
+  evidence_required: Photos and pattern sheet
+  expected_result: Pattern as specified
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    packaging: 0.8
+    physical_defect: 0.7
+    '*': 0.2
+  scope_entities:
+  - line
+  data_source: none
+  yield_prior: 0.25
+  why: Damage in transit often starts with the pack pattern.
+- code: PKG-06
+  domain: packaging
+  title: Packaging material lot certificates for every packaging lot in scope
+  owner_role: QI
+  evidence_required: Certificates
+  expected_result: All lots conform
+  typical_minutes: 30
+  effort: 0.6
+  symptoms:
+    packaging: 0.9
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: lot_certs
+  yield_prior: 0.3
+  why: Every packaging lot used in the affected runs is checked, not only the one named in a complaint.
+- code: PKG-07
+  domain: packaging
+  title: Container finish and neck dimension check
+  owner_role: QI
+  evidence_required: Dimension record
+  expected_result: Within drawing tolerance
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    packaging: 0.8
+    physical_defect: 0.7
+    process_related: 0.4
+    '*': 0.2
+  scope_entities:
+  - production_run
+  data_source: lot_certs
+  yield_prior: 0.3
+  why: An out-of-tolerance finish prevents a proper seal.
+- code: PPL-01
+  domain: people_shift
+  title: Which shift and operators ran the affected runs
+  owner_role: PS
+  evidence_required: Shift roster
+  expected_result: Shift and operators recorded
+  typical_minutes: 15
+  effort: 0.8
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - production_run
+  data_source: roster
+  yield_prior: 0.25
+  why: 'Shift and operator are needed to compare against other runs. Shifts: {shifts}.'
+- code: PPL-02
+  domain: people_shift
+  title: Training records and procedure changes for operators on the run
+  owner_role: PS
+  evidence_required: Training records
+  expected_result: Training current, no recent procedure change
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    process_related: 0.6
+    '*': 0.35
+  scope_entities:
+  - production_run
+  data_source: roster
+  yield_prior: 0.2
+  why: A procedure change or untrained operator can cause {symptoms}.
+- code: PPL-03
+  domain: people_shift
+  title: Deviations from the standard operating procedure during the run
+  owner_role: PS
+  evidence_required: Signed batch sheet and deviation log
+  expected_result: No deviation, or each assessed
+  typical_minutes: 25
+  effort: 0.6
+  symptoms:
+    process_related: 0.7
+    product_quality_deviation: 0.6
+    '*': 0.4
+  scope_entities:
+  - production_run
+  data_source: batch_records
+  yield_prior: 0.3
+  why: A deviation logged during the run is a candidate cause.
+- code: PPL-04
+  domain: people_shift
+  title: Compare complaint rate by shift across the line
+  owner_role: QI
+  evidence_required: Complaint counts by shift
+  expected_result: Result recorded
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    '*': 0.4
+  scope_entities:
+  - production_run
+  - line
+  data_source: none
+  yield_prior: 0.2
+  why: A shift pattern would point to people or procedure.
+  applicability:
+    fact: n_complaints
+    op: ge
+    value: 2
+- code: ENV-01
+  domain: environment
+  title: Temperature and humidity logs for the production area and period
+  owner_role: PS
+  evidence_required: Environment logs
+  expected_result: Within limits
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    sensory: 0.8
+    infestation: 0.8
+    product_quality_deviation: 0.5
+    '*': 0.3
+  scope_entities:
+  - production_run
+  data_source: environment
+  yield_prior: 0.3
+  why: Temperature or humidity outside limits can cause {symptoms}.
+- code: ENV-02
+  domain: environment
+  title: Pest-control logs and trap counts for the area
+  owner_role: QI
+  evidence_required: Pest-control report
+  expected_result: No activity above action level
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    infestation: 1.0
+    contamination: 0.6
+    '*': 0.1
+  scope_entities:
+  - line
+  data_source: environment
+  yield_prior: 0.4
+  why: Pest activity is the first thing to exclude for {symptoms}.
+- code: ENV-03
+  domain: environment
+  title: Sanitation and cleaning-verification records
+  owner_role: PS
+  evidence_required: Sanitation records
+  expected_result: Verification signed
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    contamination: 0.9
+    infestation: 0.7
+    sensory: 0.6
+    '*': 0.2
+  scope_entities:
+  - line
+  data_source: environment
+  yield_prior: 0.35
+  why: Sanitation gaps allow residue and contamination.
+- code: ENV-04
+  domain: environment
+  title: Air handling, filter and water-quality records
+  owner_role: QI
+  evidence_required: Facilities records
+  expected_result: Within limits
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    contamination: 0.6
+    sensory: 0.6
+    product_quality_deviation: 0.5
+    '*': 0.2
+  scope_entities:
+  - line
+  data_source: environment
+  yield_prior: 0.2
+  why: Air and water quality are rarely recorded with the batch, so they need a deliberate look.
+- code: ENV-05
+  domain: environment
+  title: Walk the production area for foreign-matter sources (glass, wood, flaking paint)
+  owner_role: QI
+  evidence_required: Walk-through note with photos
+  expected_result: Sources identified or excluded
+  typical_minutes: 30
+  effort: 0.6
+  symptoms:
+    contamination: 0.9
+    physical_defect: 0.5
+    '*': 0.1
+  scope_entities:
+  - line
+  data_source: none
+  yield_prior: 0.3
+  why: A physical walk-through finds sources that records do not show.
+- code: STO-01
+  domain: storage_transport
+  title: Warehouse and transit conditions between dispatch and delivery
+  owner_role: PS
+  evidence_required: Warehouse and carrier records
+  expected_result: Within limits
+  typical_minutes: 30
+  effort: 0.5
+  symptoms:
+    packaging: 0.8
+    physical_defect: 0.8
+    sensory: 0.7
+    infestation: 0.6
+    '*': 0.2
+  scope_entities:
+  - delivery
+  data_source: storage
+  yield_prior: 0.3
+  why: Handling after dispatch can cause {symptoms}.
+- code: STO-02
+  domain: storage_transport
+  title: Shelf-life and age of product at the time of complaint
+  owner_role: QI
+  evidence_required: Complaint dates against production dates
+  expected_result: Within shelf life
+  typical_minutes: 10
+  effort: 0.9
+  symptoms:
+    sensory: 1.0
+    product_quality_deviation: 0.8
+    infestation: 0.7
+    '*': 0.2
+  scope_entities:
+  - batch
+  data_source: none
+  yield_prior: 0.3
+  why: Product age explains many sensory complaints.
+- code: STO-03
+  domain: storage_transport
+  title: Carrier and route comparison across the affected deliveries
+  owner_role: QI
+  evidence_required: Delivery records
+  expected_result: Result recorded
+  typical_minutes: 20
+  effort: 0.7
+  symptoms:
+    packaging: 0.8
+    physical_defect: 0.8
+    '*': 0.2
+  scope_entities:
+  - delivery
+  - customer
+  data_source: storage
+  yield_prior: 0.25
+  why: A common carrier or route would point to transport damage.
+- code: STO-04
+  domain: storage_transport
+  title: Ask the customer about their storage conditions
+  owner_role: PS
+  evidence_required: Customer reply
+  expected_result: Storage as recommended
+  typical_minutes: 15
+  effort: 0.8
+  symptoms:
+    sensory: 0.7
+    infestation: 0.7
+    '*': 0.3
+  scope_entities:
+  - customer
+  data_source: none
+  yield_prior: 0.25
+  why: The customer's storage may explain a complaint on its own.
+- code: XCT-01
+  domain: cross_cutting
+  title: Do the affected batches share any upstream entity (lot, supplier, run, line, equipment)?
+  owner_role: QI
+  evidence_required: Scope view and genealogy report
+  expected_result: Shared entities listed, or none
+  typical_minutes: 10
+  effort: 1.0
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - material_lot
+  - supplier
+  - production_run
+  data_source: none
+  yield_prior: 0.4
+  why: The incident is new, so the first question is what the affected batches have in common upstream.
+  why_if:
+  - when: *id001
+    text: The scope shows lot {shared_lots} shared by the affected batches. Confirm it from the genealogy records.
+  broad_sweep: true
+- code: XCT-02
+  domain: cross_cutting
+  title: Same defect in retained samples
+  owner_role: QI
+  evidence_required: Retained-sample inspection
+  expected_result: Defect present or absent in retained units
+  typical_minutes: 45
+  effort: 0.7
+  symptoms:
+    '*': 0.7
+  scope_entities:
+  - batch
+  data_source: none
+  yield_prior: 0.5
+  why: Finding the defect in retained samples shows it existed before shipment.
+  broad_sweep: true
+- code: XCT-03
+  domain: cross_cutting
+  title: Other products on the same line or from the same supplier with similar complaints
+  owner_role: QI
+  evidence_required: Complaint search
+  expected_result: Result recorded
+  typical_minutes: 20
+  effort: 0.8
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - line
+  - supplier
+  data_source: none
+  yield_prior: 0.4
+  why: Similar complaints on other products widen or narrow the source.
+- code: XCT-04
+  domain: cross_cutting
+  title: Related complaints not yet in the incident
+  owner_role: QI
+  evidence_required: Search by wording, customer and product
+  expected_result: Result recorded
+  typical_minutes: 15
+  effort: 0.9
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - batch
+  data_source: none
+  yield_prior: 0.35
+  why: Complaints worded differently may belong to the same incident.
+- code: XCT-05
+  domain: cross_cutting
+  title: Collect and retain the customer's sample or photos for analysis
+  owner_role: CSA
+  evidence_required: Sample or photo receipt
+  expected_result: Sample held under reference
+  typical_minutes: 15
+  effort: 0.7
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - customer
+  data_source: none
+  yield_prior: 0.4
+  why: A physical sample is needed for any lab check on {symptoms}.
+- code: XCT-06
+  domain: cross_cutting
+  title: Confirm the batch of every complaint that has none, by asking the customer
+  owner_role: CSA
+  evidence_required: Customer reply with pack photo
+  expected_result: Batch confirmed by a person
+  typical_minutes: 15
+  effort: 0.8
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - batch
+  data_source: none
+  yield_prior: 0.35
+  why: Complaints without a confirmed batch leave the scope uncertain.
+- code: XCT-07
+  domain: cross_cutting
+  title: Is the defect confined to a serial range or time window?
+  owner_role: QI
+  evidence_required: Serial list against complaints and logs
+  expected_result: Range identified, or none
+  typical_minutes: 25
+  effort: 0.6
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - batch
+  data_source: process_log
+  yield_prior: 0.4
+  why: The product carries serial numbers, so the affected range can be narrowed.
+  applicability:
+    fact: has_serials
+- code: XCT-08
+  domain: cross_cutting
+  title: Locate remaining stock of the affected batches (warehouse and distributors)
+  owner_role: QI
+  evidence_required: Stock report
+  expected_result: Quantities and locations known
+  typical_minutes: 30
+  effort: 0.7
+  symptoms:
+    '*': 0.5
+  scope_entities:
+  - batch
+  - delivery
+  data_source: storage
+  yield_prior: 0.3
+  why: Knowing where the remaining units are is needed before any containment decision.

@@ -39,6 +39,21 @@ class AuthenticationFailed(ZeroTraceError):
     status = 401
 
 
+class Conflict(ZeroTraceError):
+    """Optimistic-concurrency or state conflict (HTTP 409). `details` carries the current state."""
+    code = "conflict"
+    status = 409
+
+
+class InvalidTransition(Conflict):
+    code = "invalid_transition"
+
+
+class ApprovalRequired(PermissionDenied):
+    """An action that needs a recorded human approval was attempted without one (gate H2)."""
+    code = "approval_required"
+
+
 class ConfigInvalid(ZeroTraceError):
     code = "config_invalid"
     status = 400

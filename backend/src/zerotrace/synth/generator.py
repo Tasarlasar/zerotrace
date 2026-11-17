@@ -43,7 +43,7 @@ FIELDS: dict[str, list[str]] = {
                        "serial_from", "serial_to", "scenario"],
     "quality_tests": ["kind", "product_code", "batch_code", "lot_code", "supplier_code",
                       "run_ref", "parameter", "value", "unit", "spec_min", "spec_max",
-                      "tested_at", "scenario"],
+                      "tested_at", "serial_at", "scenario"],
     "complaints": ["source_id", "received_at", "customer_ref", "product_ref", "batch_text",
                    "serial_text", "channel", "severity_reported", "category_label",
                    "description", "scenario"],

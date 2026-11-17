@@ -1,0 +1,10 @@
+Subject: Our offer for your {product_name}
+Dear {customer_name},
+
+We are sorry about the problem you reported ({complaint_ref}). You do not need to send proof or return anything. {remedy_text}
+
+Reply to this message with "replacement" or "refund" and we will take care of the rest. {situation}
+
+We will write to you again by {next_update_date}.
+
+Customer care team

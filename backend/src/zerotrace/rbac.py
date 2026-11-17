@@ -16,10 +16,14 @@ PERMISSIONS: dict[str, set[str]] = {
         "hypothesis.write", "hypothesis.verify", "evidence.write",
         "remedy.approve.0", "remedy.approve.1", "remedy.approve.2", "remedy.approve.3",
         "remedy.approve.S", "risk.config", "policy.write", "audit.read", "dashboard.read",
+        "incident.confirm", "incident.view_line", "task.complete", "task.assign", "capa.write",
+        "library.write", "library.approve", "remedy.propose", "remedy.waive", "remedy.manage",
+        "message.approve", "message.send_approved", "safety.acknowledge", "task.notify",
     },
     "QI": {
         "complaint.view", "complaint.view_pii", "incident.view", "incident.write",
         "hypothesis.write", "evidence.write", "dashboard.read",
+        "task.complete", "task.assign", "capa.write",
     },
     "PS": {
         "complaint.view", "incident.view_line", "evidence.write_own_task", "task.complete",
@@ -28,7 +32,8 @@ PERMISSIONS: dict[str, set[str]] = {
     "CSA": {
         "complaint.view", "complaint.view_pii", "complaint.write", "incident.view_customer",
         "remedy.approve.0", "remedy.approve.1", "remedy.propose.2", "remedy.propose.3",
-        "message.send_approved", "dashboard.read",
+        "remedy.propose", "remedy.manage", "message.approve", "message.send_approved",
+        "dashboard.read",
     },
     "EXEC": {"incident.view_summary", "dashboard.read"},
     "DA": {

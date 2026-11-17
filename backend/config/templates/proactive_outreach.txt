@@ -1,0 +1,9 @@
+Subject: A heads-up about {product_name} you received
+Dear {customer_name},
+
+We are contacting you before you have had any problem. {situation}
+{remedy_text}
+
+If you notice anything unusual with {product_name}, please tell us and we will look after it straight away. We will write to you again by {next_update_date}.
+
+Customer care team

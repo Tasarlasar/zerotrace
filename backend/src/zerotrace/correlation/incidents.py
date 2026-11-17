@@ -21,7 +21,7 @@ from zerotrace import audit
 from zerotrace.correlation.scorer import Profile, ProfileBuilder, score_pair
 from zerotrace.models import Complaint, ComplaintLink, Incident, IncidentComplaint
 
-OPEN_STATES = ("candidate", "open", "investigating")
+OPEN_STATES = ("candidate", "open", "triage", "investigating", "containment", "cause_proposed")
 HISTORY = ("removed", "split_out", "merged_out")   # rows kept after human curation (FR-023)
 
 
