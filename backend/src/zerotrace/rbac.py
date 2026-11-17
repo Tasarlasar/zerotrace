@@ -19,7 +19,7 @@ PERMISSIONS: dict[str, set[str]] = {
         "incident.confirm", "incident.view_line", "task.complete", "task.assign", "capa.write",
         "library.write", "library.approve", "remedy.propose", "remedy.waive", "remedy.manage",
         "message.approve", "message.send_approved", "safety.acknowledge", "task.notify",
-        "batch.confirm", "resolution.view", "library.view", "config.view",
+        "batch.confirm", "resolution.view", "library.view", "config.view", "checklist.publish",
     },
     "QI": {
         "complaint.view", "complaint.view_pii", "incident.view", "incident.write",

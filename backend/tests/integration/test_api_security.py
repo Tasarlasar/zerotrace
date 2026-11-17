@@ -82,3 +82,11 @@ def test_pareto_reconciles_with_the_database_and_kpis_show_formulas(client):
     t = client.get("/api/v1/analytics/trends", headers=h).json()
     assert sum(x["count"] for x in t["series"]) == t["total"]
     assert client.get("/api/v1/analytics/chronic", headers=h).json()["rule"]["min_complaints"] == 3
+def test_checklist_and_prediction_routes_enforce_roles(client):
+    assert client.post("/api/v1/checklists/generate", headers=hdr(client, "PS"), json={"line": "L1"}).status_code == 403
+    r = client.post("/api/v1/checklists/generate", headers=hdr(client, "QI"), json={"line": "NOPE"})
+    assert r.status_code == 422
+    assert client.post("/api/v1/checklists/x/publish", headers=hdr(client, "QI")).status_code == 403
+    p = client.get("/api/v1/analytics/predictions", headers=hdr(client, "EXEC"))
+    assert p.status_code == 200 and p.json()["label"] in (
+        "better than baseline", "not better than baseline", "not enough history to model")

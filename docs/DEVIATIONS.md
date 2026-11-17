@@ -1,6 +1,6 @@
 # Deviations from the TRD
 
-Only substitutions forced by the environment (`docs/ENVIRONMENT.md`) or by the milestone scope. Later groups append here.
+Substitutions forced by the environment (`docs/ENVIRONMENT.md`), by the milestone scope, or by the owner's priority order (hard gates first, then time to demo > explainability > simplicity > cost > model sophistication). Rows 1 to 28 and G4-1 to G4-8 are from earlier groups; the G5 section is the final list of departures from TRD picks and scoring.
 
 | # | TRD item | What was built instead | Reason | Consequence |
 |---|---|---|---|---|
@@ -43,3 +43,25 @@ Only substitutions forced by the environment (`docs/ENVIRONMENT.md`) or by the m
 - **G4-6 No deadline scheduler.** SLA and overdue-task alerts run when `POST /jobs/deadline-check` is called.
 - **G4-7 K1 to K19 subset** (K1, K3, K6 to K12, K14, K17, K19) only. K6 uses complaint receipt times; K7 to K10 and K19 use the time actions were recorded, so replayed 2025 data gives inflated durations.
 - **G4-8 `demo-replay` is `scripts/demo_replay.py`, not a CLI command**, because the G3 test forbids any outbound HTTP client inside the package.
+## G5 additions (M8 and final review)
+### Features not built, or built smaller than the TRD
+- **G5-1 FR-074 (Must) product, line and supplier risk ranking: deferred.** Only incident risk exists. Reason: time to demo; the incident pillars came first. Consequence: the overview has no high-risk ranking, and trend term T stays 0.
+- **G5-2 FR-025 rate anomaly (CUSUM), FR-026 nightly reconciliation: deferred.** Needs the job runner that was left out (G4-6). Consequence: only the correlation engine's online linking finds related complaints, and no rate alerts exist.
+- **G5-3 FR-073, FR-075, FR-095, FR-015: deferred (Should/Could).** No contingency views, no history-wide action-effectiveness report, no BI reporting views, no taxonomy merge. Reason: time to demo.
+- **G5-4 FR-070 and FR-072 cover fewer dimensions.** Pareto has category, product and customer (not line or supplier). Chronic problems use product and category only; thresholds are function arguments, not settings. Reason: simplicity; line and supplier need the same join as G5-1.
+- **G5-5 FR-076 checklist generator is on demand and per line.** The TRD says periodic (monthly) per line and per product. Items come from verified causes of incidents and from chronic problems. Order is a visible sum (100 for a verified cause plus the complaints behind it), not the TRD's four-factor ranking. There is no UI page. New columns on `checklist` and `checklist_item` need `seed --reset` on an older database (no Alembic, row 3). New permission `checklist.publish` (QM). Reason: explainability and time to demo.
+- **G5-6 FR-077 predictive model is smaller than D10 option B.** Logistic regression on four lagged features, predicting "any complaint next month" per product and category. The TRD asks for MASE on counts and 12 rolling-origin folds; this uses the Brier score and one time split (earliest 75 % of months train, latest 25 % test). The label "better than baseline" needs a Brier gain of at least 10 % and a calibration slope of 0.8 to 1.2 (TRD 11.4 margins); otherwise only baseline probabilities are returned. The interval is the 10th to 90th percentile of 40 bootstrap refits, so it shows model uncertainty only, not outcome variance. API and CLI only, no UI panel, not in the model registry. Reason: simplicity and explainability over model sophistication.
+- **G5-7 FR-078 has no merged recommendations view.** The check plan (with reasons and hypothesis state) and the checklist (with source incidents) carry the information separately.
+### Where the priority order overrode a TRD pick or score
+| # | TRD pick | Built | Order that decided it |
+|---|---|---|---|
+| P1 | D8 bge-small embeddings | TF-IDF + SVD by default; bge only if already on disk | Time to demo and cost: no download, runs offline. Similarity quality is lower on reworded text. |
+| P2 | D2 option E (rules + embedding classifier + review queue) | Rules plus TF-IDF logistic regression with Platt scaling, review queue as specified | Simplicity. Same layering, but the classifier input is TF-IDF, not embeddings. |
+| P3 | D13 email via SMTP, live updates via server-sent events | In-app alerts polled every 5 s; "send" writes an `.eml` file | Time to demo and safety: no outbound client can exist (hard gate H2). |
+| P4 | D15 option C (reporting views for Power BI) | Custom dashboard only | Time to demo (G5-3). |
+| P5 | D7 LLM drafting and summaries | Templates only; the optional LLM only rewords after the fact lock and was never run against a real model | Explainability and safety. FR-049 not built. |
+| P6 | D1 PostgreSQL, D16 Docker | SQLite, no verified container (rows 1 and 2) | Environment. |
+| P7 | D3 correlation scoring | Additive weighted scorer with explicit evidence terms (rows 12 and 16) | Explainability over a learned model. |
+| P8 | KPI panel K1 to K19 | 12 of 19 (K1, K3, K6 to K12, K14, K17, K19; G4-7) | Time to demo. |
+## Not verified in any group
+Concurrency under load, PostgreSQL, Docker Compose, a real LLM, browsers other than Chromium, accessibility audits, real (non-synthetic) data accuracy, email delivery to a mailbox.

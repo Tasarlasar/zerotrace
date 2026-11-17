@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from zerotrace import config, rbac
-from zerotrace.api.routers import analytics, complaints, incidents, investigation, resolution, system
+from zerotrace.api.routers import analytics, checklists, complaints, incidents, investigation, resolution, system
 from zerotrace.db import init_db, make_engine, session_scope
 from zerotrace.errors import ZeroTraceError
 
@@ -99,7 +99,7 @@ def create_app(db_url: str | None = None, models_dir=None, load_models_on_start:
         return JSONResponse(status_code=500, content=_body("internal_error", "unexpected error", request))
 
     for r in (system.router, complaints.router, incidents.router, investigation.router, resolution.router,
-              analytics.router):
+              analytics.router, checklists.router):
         app.include_router(r, prefix=PREFIX)
     rbac.assert_all_routes_have_permission(app)
     return app

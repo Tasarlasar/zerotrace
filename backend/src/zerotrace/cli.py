@@ -201,6 +201,30 @@ def cmd_verify_audit(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_eval_predictive(args: argparse.Namespace) -> int:
+    from zerotrace.analytics.predictive import evaluate
+    engine = make_engine(args.db)
+    with Session(engine) as s:
+        r = evaluate(s, with_predictions=False)
+    if r["status"] != "ok":
+        print(r["label"])
+        return 0
+    m, sp = r["metrics"], r["split"]
+    lines = ["# Predictive model report (FR-077)", "",
+             f"Result: **{r['label']}**", "",
+             f"Train months {sp['train_months'][0]} to {sp['train_months'][1]} ({sp['train_rows']} rows). "
+             f"Test months {sp['test_months'][0]} to {sp['test_months'][1]} ({sp['test_rows']} rows). "
+             f"{sp['series']} product-category series.", "",
+             "| Metric | Value |", "|---|---|"]
+    lines += [f"| {k} | {v} |" for k, v in m.items()]
+    lines += ["", "Limits:"] + [f"- {x}" for x in r["limits"]]
+    text = "\n".join(lines) + "\n"
+    print(text)
+    if args.report:
+        Path(args.report).write_text(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="zerotrace-cli")
     ap.add_argument("--db", default=None, help="SQLAlchemy URL (default ZT_DB_URL)")
@@ -252,6 +276,9 @@ def main(argv: list[str] | None = None) -> int:
     v = sub.add_parser("verify-audit", help="verify the audit hash chain")
     v.set_defaults(fn=cmd_verify_audit)
 
+    ep = sub.add_parser("eval-predictive", help="time-split evaluation of the monthly risk model vs baseline")
+    ep.add_argument("--report", default=None)
+    ep.set_defaults(fn=cmd_eval_predictive)
     args = ap.parse_args(argv)
     try:
         return args.fn(args)

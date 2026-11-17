@@ -665,6 +665,8 @@ class Checklist(Prov, Base):
     period: Mapped[str | None] = mapped_column(String(7))
     status: Mapped[str] = mapped_column(String(16), default="draft")
     approved_by: Mapped[str | None] = mapped_column(String(64))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    generated_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class ChecklistItem(Prov, Base):
@@ -673,6 +675,12 @@ class ChecklistItem(Prov, Base):
     text: Mapped[str] = mapped_column(Text)
     citing_incident_id: Mapped[str | None] = fk("incident", nullable=True)
     done_by: Mapped[str | None] = mapped_column(String(64))
+    rank: Mapped[int] = mapped_column(Integer, default=0)
+    basis: Mapped[str] = mapped_column(String(16), default="verified")   # verified | chronic
+    check_code: Mapped[str | None] = mapped_column(String(32))
+    ranking: Mapped[dict | None] = mapped_column(JSON)    # visible inputs of the order
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+    done_note: Mapped[str | None] = mapped_column(Text)
 
 
 # ---------------------------------------------------------------- users and audit

@@ -3,16 +3,18 @@
 Complaint-to-batch traceability, guided investigation and customer resolution for ABT-CPD.
 Specification: `ZeroTrace_TRD.md` (one level above this folder). Plan: `.agents/tasks/plan.md`.
 
-**Status: milestones M1 (foundations), M2 (synthetic data), M3 (ingestion, classification, embeddings) and M4
-(incident correlation, genealogy, impact scope, candidate-batch matching).** Investigation, resolution, risk,
-API and dashboard are later milestones. Evidence of what was run and what passed is in
-`docs/VERIFICATION_G1.md` and `docs/VERIFICATION_G2.md`.
+**Status: M1 to M8 built as a prototype on synthetic data.** Ingestion and classification, incident
+correlation and traceability, investigation check engine, risk, customer resolution, REST API, React UI,
+KPIs, Pareto/trend/chronic analytics, a recurring-risk checklist generator and an advisory predictive model.
+What is covered, partial or deferred per requirement is in `docs/FR_COVERAGE.md`; departures from the TRD are
+in `docs/DEVIATIONS.md`; what was run is in `docs/VERIFICATION_G1.md` to `docs/VERIFICATION_G5.md`.
+Results on synthetic data show that the mechanics work. They are not evidence of real-world accuracy.
 
 ## Hard gates built into the foundation
 
 | Gate | Where it is enforced now |
 |---|---|
-| Human approves money, quarantine, safety | `approval` table, RBAC matrix in `rbac.py` (TRD 13.1), no self-approval helper. No send/write path exists yet. |
+| Human approves money, quarantine, safety | RBAC matrix in `rbac.py` (TRD 13.1), no self-approval, approval tasks. The only "send" writes an `.eml` file after a recorded approver; no outbound client exists (tested). |
 | Hypotheses stay separate from verified findings | Separate `hypothesis`/`evidence` tables. DB `CHECK`: state `verified` needs `verified_by` and `verified_at`; evidence needs a non-empty `source_ref`. |
 | Every complaint-to-batch link is traceable | `complaint_batch_link` stores method, score, alternatives, evidence references, decider. |
 | Ambiguous matches are never silently chosen | DB `CHECK`: status `confirmed` needs `decided_by` and `decided_at`. The loader creates **no** links. |
@@ -21,7 +23,7 @@ API and dashboard are later milestones. Evidence of what was run and what passed
 ## Requirements
 
 - Python 3.12 (`/opt/homebrew/bin/python3.12` on this Mac; override with `make setup PY=python3.12`)
-- SQLite 3 (bundled with Python). Node 20+ is only needed for the later frontend milestone.
+- SQLite 3 (bundled with Python). Node 20+ and npm are needed for the web UI (`make web-setup`).
 - Docker is **not** required (see "Docker" below).
 
 ## Run without Docker (supported and tested path)
@@ -29,7 +31,7 @@ API and dashboard are later milestones. Evidence of what was run and what passed
 ```bash
 cd zerotrace
 make setup        # creates backend/.venv, installs requirements, installs the package
-make test         # runs the test suite
+make test         # runs the test suite (about 2 minutes; slow benchmarks are excluded)
 make lint         # ruff
 make generate     # writes the deterministic dataset to data/synthetic/ (seed 42)
 make seed         # builds data/zerotrace.db and loads the dataset (drops and rebuilds)
@@ -50,6 +52,17 @@ backend/.venv/bin/zerotrace-cli verify-audit                  # check the audit 
 
 Environment variables: `ZT_DB_URL` (default `sqlite:///data/zerotrace.db`), `ZT_DATA_DIR`, `ZT_CONFIG_DIR`.
 
+Slow benchmarks and the held-out correlation check: `cd backend && .venv/bin/pytest -m slow` (they use
+`data/zerotrace.db` for the latency tests, so run `make prepare` first). Web UI tests: `make web-test`.
+
+## Recurring-risk checklists and prediction (M8)
+A QM or QI generates a draft checklist for a line, the QM publishes it, and a PS ticks items with a note:
+`POST /api/v1/checklists/generate {"line": "L3"}`, `POST /api/v1/checklists/{id}/publish`,
+`POST /api/v1/checklists/items/{item_id}/done {"note": "..."}`, `GET /api/v1/checklists`.
+There is no UI page for them. The monthly risk estimate is `GET /api/v1/analytics/predictions`, or
+`zerotrace-cli eval-predictive [--report file.md]` for the metrics against the seasonal-naive baseline.
+The result says "not better than baseline" and returns baseline numbers only when it does not beat it.
+
 ## Docker (optional, not verified)
 
 The TRD selects Docker Compose for deployment (D16). `docker-compose.yml` generates and seeds the same
@@ -67,13 +80,20 @@ backend/src/zerotrace/   models.py db.py audit.py auth.py rbac.py config.py erro
                          ingestion/  mapping, normalise, dq, entity_resolution, importer
                          nlp/        taxonomy, rules, classifier, extract_ids, embeddings, vector_index,
                                      review, pipeline (process_complaint, model lifecycle)
-                         correlation/ scorer, incidents, novelty
+                         correlation/ scorer, incidents, novelty, curation, recurrence
+                         investigation/ plan, hypotheses, capa, state, tasks, learning
+                         resolution/ policy, remedies, drafts, sla, safety
+                         risk/       scoring
+                         analytics/  pareto, kpis, checklist, predictive
+                         api/        FastAPI app, routers/
                          trace/      genealogy, batch_candidates, serials, scope, exports
                          synth/      generator, scenarios, loader, textgen
 backend/config/          risk, correlation, policy, taxonomy, rules (YAML, versioned in config_version)
-backend/tests/           unit/ integration/ acceptance/ (acceptance is filled in later milestones)
+backend/tests/           unit/ integration/ acceptance/
+frontend/                React + Vite UI (`make web`, `make web-test`)
+scripts/                 demo replay, live verification, service start/stop
 data/                    generated files and the database (git-ignored)
-docs/                    ENVIRONMENT.md DEVIATIONS.md VERIFICATION_G1.md VERIFICATION_G2.md reviews/
+docs/                    ENVIRONMENT.md DEVIATIONS.md FR_COVERAGE.md VERIFICATION_G1..G5.md reviews/ screenshots/
 ```
 
 ## Schema and migrations
@@ -102,6 +122,7 @@ docs/                    ENVIRONMENT.md DEVIATIONS.md VERIFICATION_G1.md VERIFIC
 `cli.py`. Local demo use only.
 
 ## Ingest, classify, correlate (M3, M4)
+Run these after `make setup`. `make prepare` does the same steps (plus `seed-users`) in one command.
 ```bash
 B=backend/.venv/bin/zerotrace-cli
 $B generate --seed 42

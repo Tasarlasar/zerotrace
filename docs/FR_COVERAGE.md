@@ -1,71 +1,95 @@
-# FR coverage for G2 (M3 ingestion/classification, M4 correlation/traceability)
-Status values: **Built** (code and test exist), **Partial** (what is missing is stated), **Deferred** (not built; the target gate is a proposal that needs user approval before it counts). Owner is the delivering role in this workflow. Evidence is in `docs/VERIFICATION_G2.md`.
-| FR | Pri | Status | Notes | Owner | Gate |
-|---|---|---|---|---|---|
-| FR-001 | M | Built | CSV, XLSX and SQL source (`ingestion/sql_source.py`; one read-only SELECT, password never stored). CLI `import --sql-url --query`. | Developer | G2 |
-| FR-002 | M | Built | Mapping profiles saved and reused; required fields block the import. | Developer | G2 |
-| FR-003 | M | Built | Seven related-file kinds (`ingestion/related.py`). Unresolved references become `unresolved_link` records: required ones hold the whole row, optional ones load with NULL. `resolve_pending` retries. Related files use the synthetic column names, not a mapping profile. Units shipped and serial ranges are loaded only by the reference loader. | Developer | G2 |
-| FR-004 | M | Partial | Idempotent single-complaint ingest function and the full pipeline exist (`ingest_and_process`). The HTTP endpoint and the web form are G4. | Developer | G4 (already in plan) |
-| FR-005 | M | Built | Source id, raw text and lineage kept. | Developer | G2 |
-| FR-006 | M | Built | Dates, products, customers; raw values kept. Units normalisation is not built (no unit fields in the data). | Developer | G2 |
-| FR-007 | S | Built | Per-record DQ score with parts; per-import mean. | Developer | G2 |
-| FR-008 | S | Built | Re-import with diff and audit. | Developer | G2 |
-| FR-010 | M | Built | Two-level taxonomy v1, multi-label, primary label and confidence. | Developer | G2 |
-| FR-011 | M | Built | Seed categories and Unclassified/Novel. | Developer | G2 |
-| FR-012 | M | Built | Review queue below 0.55 or Novel. | Developer | G2 |
-| FR-013 | S | Built | Extracted identifiers are unconfirmed candidates only. | Developer | G2 |
-| FR-014 | M | Built | TF-IDF+SVD embeddings, offline fallback, top-k search. | Developer | G2 |
-| FR-015 | S | Deferred | Taxonomy add/rename/merge with versioning not built. Plan says "only if time". | Developer | G5 (proposed) |
-| FR-020 | M | Built | | Developer | G2 |
-| FR-021 | M | Built | Itemised explanation per link; incident score. | Developer | G2 |
-| FR-022 | M | Built | Attach / create / watch by thresholds; ambiguity margin. | Developer | G2 |
-| FR-023 | M | Built | `correlation/curation.py`: merge, split, remove; reason required, role `incident.write` (QM, QI), audited, history kept, pair exclusions with an evidence signature so a split pair is not regrouped without new evidence. The API/UI for these actions is G4. | Developer | G2 |
-| FR-024 | M | Built | Novelty flag with neighbours and distances. | Developer | G2 |
-| FR-025 | S | Deferred | Already planned for G5. | Developer | G5 (plan) |
-| FR-026 | S | Deferred | Nightly reconciliation not built. | Developer | G4 (proposed, with the job runner) |
-| FR-027 | M | Built | `correlation/recurrence.py`: flag against closed/monitoring incidents on shared firm identifiers, score >= `recurrence.threshold` (0.45), later than the incident; links the CAPA; never reopens. Hooked into `process_complaint`. | Developer | G2 |
-| FR-030 | M | Built | | Developer | G2 |
-| FR-031 | M | Built | | Developer | G2 |
-| FR-032 | M | Built | | Developer | G2 |
-| FR-033 | M | Built | Ranked candidates; only `confirm_batch_link` writes confirmed. | Developer | G2 |
-| FR-034 | S | Partial | Suspect range from complaints and unverified remainders built. Widening from the torque log (AT-S2-02) not built. | Developer | G3 (proposed, with the check engine) |
-| FR-035 | M | Built | Role-filtered CSV export. | Developer | G2 |
-| FR-036 | S | Deferred | Already planned for G3. | Developer | G3 (plan) |
-| FR-037 | M | Built | Gap list with suggested requests. | Developer | G2 |
-| NFR-018 | | Built | read = loaded + updated + unchanged + rejected (+ held for related files). | Developer | G2 |
-| NFR-019 | | Built | Missing values stay NULL. | Developer | G2 |
-## Correlation precision (not an FR)
-Held-out check now passes on 9 of 9 other seeds and perturbed replays, after lot specificity and dominant-entity agreement were added (`docs/DEVIATIONS.md` row 16).
+# FR coverage (final, G5)
 
-# FR coverage for G3 (M5 investigation check engine and risk, M6 customer resolution)
-Same status values as above. Evidence is in `docs/VERIFICATION_G3.md`. API endpoints and screens for these functions are G4.
-| FR | Pri | Status | Notes | Owner | Gate |
+Source of the FR list: TRD section 3 (77 FRs). Status values: **Implemented** (built, and a test or a recorded run covers it), **Partial** (built, with the gap stated), **Deferred** (not built). Priority is the TRD's M, S or C.
+Evidence: tests ran in `docs/VERIFICATION_G5.md`; earlier runs are in `VERIFICATION_G1` to `G4`. Test paths are under `backend/tests/`, code paths under `backend/src/zerotrace/` unless they start with `frontend/`.
+A claim in the Notes column about a target (for example a latency) is made only where a run is recorded; otherwise the note says it was not measured.
+
+| FR | Pri | Status | Code | Tests or evidence | Notes |
 |---|---|---|---|---|---|
-| FR-034 | S | Built | Process-log window attached as evidence widens the potential serial range (4412-4701 to 4410-4730 in scenario 2); units outside stay unverified. Needs the log's unit counter (deviation 26). | Developer | G3 |
-| FR-036 | S | Built | Containment recommendation is an approval task for the QM. No outbound client exists (test scans the source). | Developer | G3 |
-| FR-040 | M | Built | 62 checks in 9 domains; plan with "why proposed" from the selecting rule (deviation 23). | Developer | G3 |
-| FR-041 | M | Built | Add, edit, retire, version with audit and role check. Screens and endpoints are G4. | Developer | G3 |
-| FR-042 | M | Built | Hypotheses, evidence, supporting and contradicting links with weights and counts. | Developer | G3 |
-| FR-043 | M | Built | Verified only through `verify_hypothesis` (QM). A database CHECK also refuses Verified without a verifier. | Developer | G3 |
-| FR-044 | M | Built | Assign, complete (result or reason), due-in-24-h and overdue alerts in the app. No e-mail for task alerts. | Developer | G3 |
-| FR-045 | S | Built | Evidence score with visible terms; open checks re-ranked toward the leading hypotheses. | Developer | G3 |
-| FR-046 | S | Built | Closed incidents with a verified cause ranked by cosine and category overlap, both shown. | Developer | G3 |
-| FR-047 | M | Built | cause_verified needs a verified hypothesis with qualifying evidence; closing also needs signed CAPA effectiveness and closed or waived resolutions. | Developer | G3 |
-| FR-048 | S | Built | Closure queues yield, new-check and low-yield proposals; nothing changes until a QM decides. | Developer | G3 |
-| FR-049 | C | Not built | LLM incident summary and draft hypotheses. Hypotheses come from the engine only. | Developer | none planned |
-| FR-050 | M | Built | Clock in business hours (safety 1 h), 75 % warning and breach alerts. Alerts cover complaints that have a remedy proposal. | Developer | G3 |
-| FR-051 | M | Built | Declarative policy, one test per rule, rule ID and version stored on each proposal. R-021 added (deviation 19). | Developer | G3 |
-| FR-052 | M | Built | Approval needs the tier's permission; a refused attempt changes nothing. Tier 2 is QM only and tier 3 cannot complete yet (deviation 18). | Developer | G3 |
-| FR-053 | M | Built | Urgent QM task and critical alert on the safety flag; approvals and drafts blocked until a QM acknowledges. | Developer | G3 |
-| FR-054 | M | Built | Template drafts, optional fact-locked LLM wording, one send path that needs a recorded approver. | Developer | G3 |
-| FR-055 | M | Built | Tier 1 remedy proposed and approved while the incident is investigating. | Developer | G3 |
-| FR-056 | S | Built | One proposal per customer in scope, each decided on its own. There is no batch-approve action yet (G4). | Developer | G3 |
-| FR-057 | S | Built | Repeat claimant (3 in 90 days) and value mismatch flags; never reject. "Unusual value" flag not built. | Developer | G3 |
-| FR-058 | M | Built | Proposed, Approved, Offered, Accepted, Fulfilled, Closed, Declined; also Rejected and Waived (both count as finished for closure). | Developer | G3 |
-| FR-059 | C | Not built | Customer satisfaction follow-up and reopen. | Developer | none planned |
-| FR-060 | M | Built | Required fields enforced, approval and action verification by the QM. | Developer | G3 |
-| FR-061 | S | Built | Before and after counts and rate per 1,000 units; a missing volume gives "not normalisable", and "effective" needs a QM sign-off. | Developer | G3 |
-| FR-062 | S | Built | A similar action recorded as ineffective (CAPA or history) blocks saving until acknowledged. | Developer | G3 |
-| FR-080 | M | Partial | Incident risk built and unit-tested to 2 decimals. Single complaint and product/line/supplier risk (FR-074) are G5; trend T is 0 (deviation 25). | Developer | G5 |
-| FR-081 | M | Built | U stored and shown apart from Risk with a gap list; it only adds to the sort key. | Developer | G3 |
-| FR-082 | S | Partial | Config versions are stored and each score records its version; recalculation is an explicit call. The QM edit endpoint is G4. | Developer | G4 |
+| FR-001 | M | Implemented | ingestion/importer.py, sql_source.py | unit/test_importer.py, test_related_and_sql.py | CSV, XLSX and one read-only SQL SELECT. 24,000-row import reconciles (VERIFICATION_G4 #1). The 5-minute target was not timed separately; the run took 20 s. |
+| FR-002 | M | Implemented | ingestion/mapping.py | unit/test_importer.py | Saved profiles; missing required fields block the import. |
+| FR-003 | M | Implemented | ingestion/related.py | unit/test_related_and_sql.py | Seven related-file kinds; unresolved references kept as unresolved-link records. |
+| FR-004 | M | Partial | api/routers/complaints.py (POST /complaints), nlp/pipeline.py | acceptance/test_api_scenarios.py | API is idempotent and built. No web form for intake (DEVIATIONS G4-1). The 1 s p95 for the POST alone was not measured; per-complaint pipeline p95 is under 5 s (test_at_s1.py). |
+| FR-005 | M | Implemented | ingestion/importer.py, models.py | unit/test_importer.py | Source id, raw text and import job kept. |
+| FR-006 | M | Implemented | ingestion/normalise.py | unit/test_normalise.py, test_normalise_profile.py | Raw values kept; bad dates rejected, never defaulted. Unit normalisation not built (no unit fields in the data). |
+| FR-007 | S | Implemented | ingestion/dq.py | unit/test_dq.py | Per-record score and per-import mean. Shown as K17 in the KPI panel. |
+| FR-008 | S | Implemented | ingestion/importer.py | unit/test_importer.py | Re-import writes a diff and an audit entry. |
+| FR-010 | M | Implemented | nlp/classifier.py | unit/test_classifier.py | Two-level taxonomy, multi-label, confidence. Metrics are on synthetic data only (docs/reviews/classifier_report.md); real-data F1 is untested. |
+| FR-011 | M | Implemented | config/taxonomy.yaml, nlp/taxonomy.py | unit/test_classifier.py, test_rules.py | Nine categories plus Unclassified/Novel. |
+| FR-012 | M | Implemented | nlp/review.py, GET /review-queue, POST /complaints/{id}/labels | unit/test_review.py | Threshold 0.55; corrections stored with reviewer. |
+| FR-013 | S | Implemented | nlp/extract_ids.py | unit/test_extract_ids.py | Candidates stay unconfirmed. |
+| FR-014 | M | Implemented | nlp/embeddings.py, vector_index.py | unit/test_embeddings.py (slow benchmark) | TF-IDF + SVD vectors, not a neural model (DEVIATIONS). 25,000-vector p95 under 500 ms is a slow test; see VERIFICATION_G5 for whether it ran this time. |
+| FR-015 | S | Deferred | - | - | Taxonomy add/rename/merge with versioning not built. |
+| FR-020 | M | Implemented | correlation/incidents.py, scorer.py | unit/test_scorer.py, test_incidents.py, acceptance/test_at_s1.py | Scenario 1 grouped by the 4th complaint; per-complaint p95 under 5 s. |
+| FR-021 | M | Implemented | correlation/scorer.py | acceptance/test_at_s1.py (AT-S1-03) | Itemised evidence and weights per link. |
+| FR-022 | M | Implemented | correlation/incidents.py | unit/test_incidents.py | Attach, create or watch by configured thresholds (config/correlation.yaml). |
+| FR-023 | M | Implemented | correlation/curation.py, incidents router merge/split/remove-member | integration/test_curation.py | Endpoints exist, no UI (DEVIATIONS G4-2). |
+| FR-024 | M | Implemented | correlation/novelty.py | unit/test_novelty.py, acceptance/test_at_s1.py (AT-S1-01) | Flag with nearest neighbours and distances. |
+| FR-025 | S | Deferred | - | - | Rate-anomaly (CUSUM) not built. Trend term T in the risk score stays 0 with a visible note (DEVIATIONS 25). |
+| FR-026 | S | Deferred | - | - | Nightly reconciliation not built; no job scheduler (DEVIATIONS G4-6). |
+| FR-027 | M | Implemented | correlation/recurrence.py | integration/test_curation.py | Flag and CAPA link; never reopens an incident. |
+| FR-030 | M | Implemented | trace/genealogy.py | unit/test_trace.py | Plain joins instead of recursive CTEs (DEVIATIONS 8). |
+| FR-031 | M | Implemented | trace/genealogy.py, trace/scope.py | unit/test_trace.py, acceptance/test_at_s1.py (AT-S1-05) | Forward trace from lot returns all four scenario batches. |
+| FR-032 | M | Implemented | trace/scope.py | acceptance/test_at_s1.py (AT-S1-05) | Confirmed, potential, unverified, with basis. |
+| FR-033 | M | Implemented | trace/batch_candidates.py | acceptance/test_at_s1.py (AT-S1-06) | Ranked candidates; only confirm_batch_link writes confirmed. |
+| FR-034 | S | Implemented | trace/serials.py, investigation/log_evidence.py | acceptance/test_at_g3.py (AT-S2-02) | Range 4412-4701 widened to 4410-4730 from the torque log. |
+| FR-035 | M | Implemented | trace/exports.py, GET /incidents/{id}/export | unit/test_trace.py | Role-filtered CSV. |
+| FR-036 | S | Implemented | investigation/containment.py | acceptance/test_at_g3.py (AT-S1-09) | Approval task only; a test scans the source for outbound clients. |
+| FR-037 | M | Implemented | trace/scope.py (gaps) | acceptance/test_at_s1.py | Gap list with suggested request. |
+| FR-040 | M | Implemented | investigation/plan.py, config/check_library.yaml | unit/test_plan.py, acceptance/test_at_g3.py (AT-S1-07) | 62 checks, nine domains (TRD names eight), each with a reason. |
+| FR-041 | M | Implemented | investigation/check_library.py | unit/test_plan.py | Add, edit, retire, version. Read-only list in the API; no editor UI. |
+| FR-042 | M | Implemented | investigation/hypotheses.py | unit/test_hypotheses.py | Supporting and contradicting evidence with counts. |
+| FR-043 | M | Implemented | investigation/hypotheses.py, models.py CHECK | unit/test_hypotheses.py, acceptance/test_at_g3.py (AT-S1-08) | Only a QM verifies; the database also refuses Verified without a verifier. |
+| FR-044 | M | Implemented | investigation/tasks.py | acceptance/test_at_g3.py | In-app notifications for due and overdue; run by POST /jobs/deadline-check, no scheduler. |
+| FR-045 | S | Implemented | investigation/hypotheses.py | unit/test_hypotheses.py | Visible evidence-score terms. |
+| FR-046 | S | Implemented | investigation/similar.py | acceptance/test_at_g3.py (AT-S1-11) | Closed scenario 1 incident retrieved for a reworded complaint. |
+| FR-047 | M | Implemented | investigation/state.py | unit/test_state_machine.py, acceptance/test_at_g3.py | Closure blocked without verified evidence and QM approval. |
+| FR-048 | S | Implemented | investigation/learning.py | acceptance/test_at_g3.py (AT-S1-11) | Proposals wait for QM decision. |
+| FR-049 | C | Deferred | - | - | LLM incident summary not built. Hypotheses come from the rule engine only. |
+| FR-050 | M | Implemented | resolution/sla.py | unit/test_sla.py | Business-hour clock, 75 % warning, breach alert. Only for complaints that have a remedy proposal. |
+| FR-051 | M | Implemented | resolution/policy.py, config/policy.yaml | unit/test_policy.py, test_remedies.py | One test per rule; rule id and policy version stored. |
+| FR-052 | M | Partial | resolution/remedies.py | unit/test_remedies.py | Tier 1 by CSA and tier 2 by QM work. Tier 3 cannot complete (DEVIATIONS 18). |
+| FR-053 | M | Implemented | resolution/safety.py | acceptance/test_at_g3.py | Urgent QM task; approvals and drafts blocked until acknowledged. The 1-minute target is satisfied by synchronous creation, not timed. |
+| FR-054 | M | Implemented | resolution/drafts.py, notifications/mailbox.py | unit/test_drafts.py | Send needs a recorded approver; the only output is an .eml file. The optional LLM was never run against a real model. |
+| FR-055 | M | Implemented | resolution/remedies.py | acceptance/test_at_g3.py | Tier 1 approved while investigating. |
+| FR-056 | S | Partial | resolution/remedies.py, POST /incidents/{id}/resolutions/propose | acceptance/test_at_g3.py (AT-S1-10) | One proposal per customer, each decided alone. No batch-approve action. |
+| FR-057 | S | Partial | resolution/remedies.py | unit/test_remedies.py | Repeat-claim and value-mismatch flags. 'Unusual value' flag not built. |
+| FR-058 | M | Implemented | resolution/remedies.py | unit/test_remedies.py | State machine enforced (plus Rejected and Waived). |
+| FR-059 | C | Deferred | - | - | Satisfaction follow-up and reopen not built. |
+| FR-060 | M | Implemented | investigation/capa.py | unit/test_capa.py | Required fields enforced; approval and verification by QM. |
+| FR-061 | S | Implemented | investigation/capa.py | unit/test_capa.py | Before and after rate per 1,000 units; 'effective' needs QM sign-off. |
+| FR-062 | S | Implemented | investigation/capa.py | unit/test_capa.py | Prior ineffective action blocks saving until acknowledged. |
+| FR-070 | M | Partial | analytics/pareto.py, GET /analytics/pareto | integration/test_api_security.py (reconciles with DB) | Dimensions: category, product, customer. Line and supplier not built. Date filters work through the API. |
+| FR-071 | M | Implemented | analytics/pareto.py (trends), GET /analytics/trends | integration/test_api_latency.py (slow) | Raw and rate per million units; missing units shown as 'not normalisable'. |
+| FR-072 | M | Partial | analytics/pareto.py (chronic), GET /analytics/chronic | integration/test_api_latency.py (slow) | Rule 3 complaints, 12 months, 2 batches. Product and category only (no line). Thresholds are function arguments; the API uses defaults. |
+| FR-073 | S | Deferred | - | - | Contingency views not built. |
+| FR-074 | M | Deferred | - | - | Product, line and supplier risk ranking not built. Only incident risk exists (FR-080). A Must item left out for time; see DEVIATIONS. |
+| FR-075 | S | Deferred | - | - | History-wide action-effectiveness report not built. FR-061 and FR-062 cover single actions. |
+| FR-076 | S | Partial | analytics/checklist.py, api/routers/checklists.py | unit/test_checklist.py, integration/test_api_security.py | On-demand generation per line, not a monthly schedule. Items cite verified incidents and chronic problems; QM publishes; PS ticks with a note. Per product checklists and UI not built. AT-S2-06 end to end (scenario 2 closure then checklist) was not run; the unit test builds the incident by hand. |
+| FR-077 | S | Partial | analytics/predictive.py, GET /analytics/predictions, zerotrace-cli eval-predictive | unit/test_predictive.py | Time split without leakage, seasonal-naive baseline, bootstrap interval, honest label. Brier score replaces MASE and there is one split, not 12 rolling folds. No UI panel. The interval reflects model refit spread only. |
+| FR-078 | M | Partial | investigation/plan.py, analytics/checklist.py | unit/test_plan.py, unit/test_checklist.py | Check-plan items carry reason and hypothesis state; checklist items carry source incident. No single recommendations view that merges them. |
+| FR-080 | M | Partial | risk/scoring.py | unit/test_risk.py | Incident risk only, tested to 2 decimals. Single-complaint and product/line/supplier risk not built; T term is 0. |
+| FR-081 | M | Implemented | risk/scoring.py | unit/test_risk.py, acceptance/test_at_g3.py (AT-S1-12) | Uncertainty stored and shown apart; missing batch never lowers risk. |
+| FR-082 | S | Partial | risk/scoring.py, config/risk.yaml | unit/test_risk.py | Versions stored and recorded on scores. No QM edit endpoint (DEVIATIONS G4-3). |
+| FR-090 | M | Partial | frontend/src/pages/CommandCentre.tsx | acceptance/test_api_scenarios.py, VERIFICATION_G4 screenshots | Refreshes by polling every 5 s (no SSE). Ranking by risk and SLA state shown. The 30 s update target was not timed in a browser. |
+| FR-091 | M | Partial | frontend/src/pages/QualityOverview.tsx | vitest (frontend/src/__tests__), VERIFICATION_G4 | Pareto, trend, chronic list, KPIs and data completeness. High-risk ranking missing (FR-074). 3 s load at 25,000 complaints not timed in a browser; API calls are 70-185 ms p95. |
+| FR-092 | M | Partial | frontend/src/pages/incident/*.tsx | VERIFICATION_G4 screenshots | Overview, scope, investigation and resolution tabs exist. The two-click rule was not measured. Curation actions have no UI. |
+| FR-093 | M | Partial | notifications/alerts.py, frontend AlertBell.tsx | acceptance/test_api_scenarios.py | In-app alerts poll every 5 s. Email is an .eml file in the outbox, no SMTP, not tested against a mailbox. No per-type preferences. |
+| FR-094 | M | Partial | analytics/kpis.py, GET /kpis | integration/test_api_security.py | Subset K1, K3, K6-K12, K14, K17, K19 with formula, numerator and denominator (DEVIATIONS G4-7). |
+| FR-095 | C | Deferred | - | - | Read-only reporting views for BI tools not built. |
+| FR-096 | S | Implemented | api/deps.py customer_view, api/routers/analytics.py | integration/test_api_security.py | EXEC gets no customer names; Pareto customers redacted. |
+| FR-100 | M | Implemented | rbac.py, auth.py | unit/test_rbac.py, test_auth.py, integration/test_api_security.py | Deny by default; a test walks every route for a permission. Local accounts only, no OIDC. |
+| FR-101 | M | Implemented | audit.py, db.py triggers | unit/test_audit.py | Hash-chained; update and delete blocked by triggers. |
+| FR-102 | M | Implemented | synth/loader.py, zerotrace-cli seed | integration/test_loader.py | Scenarios 1 and 2 plus expected-results files. |
+| FR-103 | S | Partial | api/routers/system.py (GET /models), models.py ConfigVersion | unit/test_config.py | Registry view of model and config versions. Metrics and training window not shown; the predictive model is not in the registry. |
+| FR-104 | M | Partial | nlp/review.py, correlation/curation.py, investigation/hypotheses.py | unit/test_review.py, integration/test_curation.py | Label corrections, link decisions and hypothesis outcomes are stored. No training export command. |
+
+Totals: 50 Implemented, 18 Partial, 9 Deferred (77).
+
+Must-priority FRs not fully implemented: FR-004, FR-052, FR-070, FR-072, FR-074, FR-078, FR-080, FR-090, FR-091, FR-092, FR-093, FR-094, FR-104. Of these only FR-074 is deferred outright; the rest are partial and the gap is in the Notes column.
+
+## NFRs touched
+- NFR-018 (import counts reconcile): implemented, `unit/test_importer.py`.
+- NFR-019 (missing values stay NULL): implemented, `integration/test_loader.py`.
+- NFR-003/004 (scale and latency on PostgreSQL): not tested; SQLite is used (DEVIATIONS 1).
+- NFR-021 (Docker Compose): file provided, never run (DEVIATIONS 2).
