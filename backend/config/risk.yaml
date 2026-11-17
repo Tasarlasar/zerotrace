@@ -1,0 +1,19 @@
+# TRD section 10. Defaults are a starting assumption, not a validated risk model.
+weights: {S: 0.30, E: 0.25, Rc: 0.15, T: 0.15, A: 0.15}
+severity_scale:
+  cosmetic: 0.15
+  functional_minor: 0.40
+  functional_major: 0.65
+  contamination: 0.85
+  safety: 1.00
+e_ref: 50000
+exposure_multipliers: {confirmed: 1.0, potential: 0.5, unverified: 0.25}
+bands: {critical: 75, high: 50, medium: 25}
+uncertainty_weights:
+  missing_batch_share: 0.35
+  unresolved_trace_links_share: 0.20
+  one_minus_mean_dq: 0.20
+  missing_test_data_share: 0.15
+  unverified_exposure_share: 0.10
+uncertainty_labels: {low_below: 0.25, high_above: 0.50}
+queue_sort_u_factor: 10

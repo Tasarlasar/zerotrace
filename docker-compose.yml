@@ -1,0 +1,16 @@
+# UNVERIFIED: Docker is not installed on the development machine (docs/DEVIATIONS.md #2).
+# The supported path is `make setup && make seed` without Docker.
+services:
+  seed:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      ZT_DATA_DIR: /app/data
+    volumes:
+      - zt-data:/app/data
+    command: >
+      sh -c "zerotrace-cli generate --seed 42 &&
+             zerotrace-cli seed --scenario all --reset"
+volumes:
+  zt-data:

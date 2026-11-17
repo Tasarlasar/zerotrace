@@ -1,0 +1,95 @@
+# Two-level taxonomy v1 (TRD FR-011). Top level only in v1.
+version: '1'
+review_confidence_threshold: 0.55
+categories:
+  product_quality_deviation:
+    definition: Product does not meet its quality specification (assay, pH, viscosity).
+    examples:
+    - Viscosity is way below spec
+    - pH reading out of specification
+    - Potency lower than label claim
+    - Assay result not within range
+    - Batch does not match the agreed specification
+    severity_class: functional_major
+  physical_defect:
+    definition: Visible or structural defect in the product or unit.
+    examples:
+    - Units arrived broken
+    - Cracked closure on several units
+    - Chipped edges on product
+    - Deformed units in the box
+    - Scratches and burrs on surface
+    severity_class: functional_minor
+  packaging:
+    definition: Packaging damage, seal, label or carton problems.
+    examples:
+    - Seal torn on arrival
+    - Carton crushed and leaking
+    - Label peeling off
+    - Wrapper damaged
+    - Pack dented in transit
+    severity_class: cosmetic
+  contamination:
+    definition: Foreign matter, residue or particles in the product.
+    examples:
+    - Black speck in the product
+    - Metal shaving found in the jar
+    - Found a hair in the pack
+    - Small plastic piece inside
+    - Foreign fibre in the sachet
+    severity_class: contamination
+  infestation:
+    definition: Insects or their traces in product or pack.
+    examples:
+    - Weevils found in the bag
+    - Moth larvae in the pack
+    - Live insects in the carton
+    - Webbing inside the sachet
+    - Tiny bugs in the product
+    severity_class: contamination
+  sensory:
+    definition: Smell, taste, colour or texture differs from normal.
+    examples:
+    - Strange smell on opening
+    - Product tastes bitter
+    - Colour looks off
+    - Sticky and clumped in the mouth
+    - Rancid odour
+    severity_class: functional_minor
+  weight_quantity:
+    definition: Fill weight or unit count wrong.
+    examples:
+    - Pack underweight
+    - Fewer units than stated
+    - Bottle not filled to line
+    - Short count in the case
+    - Net weight below label
+    severity_class: functional_minor
+  process_related:
+    definition: Defect traced to a process step such as filling, capping or coding.
+    examples:
+    - Cap loose and leaked
+    - Date code misprinted
+    - Mixing looks uneven
+    - Torque on caps seems low
+    - Wrong coding on label
+    severity_class: functional_major
+  customer_specific:
+    definition: Concern against a customer-specific requirement.
+    examples:
+    - Does not meet our agreed spec
+    - Not to customer standard
+    - Specific requirement missed
+    - Our own spec limit exceeded
+    - Different from approved sample
+    severity_class: functional_minor
+  unclassified_novel:
+    definition: Does not fit any category or is a new kind of problem; goes to human
+      review.
+    examples:
+    - Something is wrong but hard to describe
+    - Never seen this before
+    - Strange issue with product
+    - Not sure what this is
+    - Odd behaviour after use
+    severity_class: functional_minor

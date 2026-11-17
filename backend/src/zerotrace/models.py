@@ -1,0 +1,509 @@
+"""SQLAlchemy models for the TRD 5.1 entity model.
+
+Canonical IDs are UUID strings. Domain tables carry provenance columns
+(source_system, source_id, import_job_id, created_at, updated_at); source identifiers
+are always kept. Missing data stays NULL (hard gate H5).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {dict[str, Any]: JSON, list[Any]: JSON, dict: JSON, list: JSON}
+
+
+class Prov:
+    """Common id + provenance columns."""
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    source_system: Mapped[str | None] = mapped_column(String(64))
+    source_id: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+    @declared_attr
+    def import_job_id(cls) -> Mapped[str | None]:  # noqa: N805
+        return mapped_column(ForeignKey("import_job.id"), nullable=True)
+
+
+def fk(table: str, nullable: bool = False, index: bool = True) -> Mapped[Any]:
+    return mapped_column(ForeignKey(f"{table}.id"), nullable=nullable, index=index)
+
+
+# ---------------------------------------------------------------- ingestion plumbing
+class ImportJob(Base):
+    __tablename__ = "import_job"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    kind: Mapped[str] = mapped_column(String(32))
+    source_system: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="running")
+    params: Mapped[dict | None] = mapped_column(JSON)
+    counts: Mapped[dict | None] = mapped_column(JSON)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class ImportReject(Prov, Base):
+    __tablename__ = "import_reject"
+    row_number: Mapped[int | None] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(Text)
+    raw_row: Mapped[dict | None] = mapped_column(JSON)
+
+
+class MappingProfile(Prov, Base):
+    __tablename__ = "mapping_profile"
+    name: Mapped[str] = mapped_column(String(128), unique=True)
+    mapping: Mapped[dict] = mapped_column(JSON)
+
+
+class ConfigVersion(Prov, Base):
+    __tablename__ = "config_version"
+    __table_args__ = (UniqueConstraint("name", "version"),)
+    name: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    content: Mapped[dict] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(Text)
+
+
+class SchemaVersion(Base):
+    __tablename__ = "schema_version"
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    description: Mapped[str] = mapped_column(String(256))
+    applied_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+# ---------------------------------------------------------------- reference data
+class Customer(Prov, Base):
+    __tablename__ = "customer"
+    source_ref: Mapped[str | None] = mapped_column(String(64), index=True)
+    name: Mapped[str] = mapped_column(String(256))
+    region: Mapped[str | None] = mapped_column(String(64))
+    contact: Mapped[str | None] = mapped_column(String(256))  # restricted PII
+    segment: Mapped[str | None] = mapped_column(String(64))
+
+
+class Product(Prov, Base):
+    __tablename__ = "product"
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(256))
+    family: Mapped[str | None] = mapped_column(String(64))
+    variant: Mapped[str | None] = mapped_column(String(64))
+    pack_type: Mapped[str | None] = mapped_column(String(64))
+    spec_ref: Mapped[str | None] = mapped_column(String(64))
+    unit_value: Mapped[float | None] = mapped_column(Float)
+    carries_serials: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Line(Prov, Base):
+    __tablename__ = "line"
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str | None] = mapped_column(String(128))
+
+
+class Supplier(Prov, Base):
+    __tablename__ = "supplier"
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(256))
+
+
+class SupplierChange(Prov, Base):
+    """Supplier change-control record (kept separate from complaints; scenario 1)."""
+
+    __tablename__ = "supplier_change"
+    supplier_id: Mapped[str] = fk("supplier")
+    material: Mapped[str | None] = mapped_column(String(128))
+    notice_ref: Mapped[str | None] = mapped_column(String(64))
+    effective_date: Mapped[datetime | None] = mapped_column(DateTime)
+    description: Mapped[str | None] = mapped_column(Text)
+
+
+class MaterialLot(Prov, Base):
+    __tablename__ = "material_lot"
+    __table_args__ = (UniqueConstraint("supplier_id", "lot_code"),)
+    lot_code: Mapped[str] = mapped_column(String(64), index=True)
+    supplier_id: Mapped[str] = fk("supplier")
+    material: Mapped[str | None] = mapped_column(String(128))
+    received_at: Mapped[datetime | None] = mapped_column(DateTime)
+    change_notes: Mapped[str | None] = mapped_column(Text)
+
+
+class ProductionRun(Prov, Base):
+    __tablename__ = "production_run"
+    run_ref: Mapped[str] = mapped_column(String(64), unique=True)
+    line_id: Mapped[str] = fk("line")
+    equipment: Mapped[str | None] = mapped_column(String(128))
+    shift: Mapped[str | None] = mapped_column(String(16))
+    start: Mapped[datetime | None] = mapped_column(DateTime)
+    end: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RunMaterial(Prov, Base):
+    __tablename__ = "run_material"
+    __table_args__ = (UniqueConstraint("production_run_id", "material_lot_id"),)
+    production_run_id: Mapped[str] = fk("production_run")
+    material_lot_id: Mapped[str] = fk("material_lot")
+    qty: Mapped[float | None] = mapped_column(Float)
+
+
+class Batch(Prov, Base):
+    __tablename__ = "batch"
+    __table_args__ = (UniqueConstraint("product_id", "batch_code"),)
+    batch_code: Mapped[str] = mapped_column(String(64), index=True)  # normalised
+    raw_batch_code: Mapped[str | None] = mapped_column(String(64))
+    product_id: Mapped[str] = fk("product")
+    production_run_id: Mapped[str | None] = fk("production_run", nullable=True)
+    produced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    qty_units: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="released")
+
+
+class SerialRange(Prov, Base):
+    __tablename__ = "serial_range"
+    batch_id: Mapped[str] = fk("batch")
+    prefix: Mapped[str | None] = mapped_column(String(16))
+    serial_from: Mapped[int | None] = mapped_column(Integer)
+    serial_to: Mapped[int | None] = mapped_column(Integer)
+    serial_list_ref: Mapped[str | None] = mapped_column(String(128))
+
+
+class Delivery(Prov, Base):
+    __tablename__ = "delivery"
+    delivery_ref: Mapped[str] = mapped_column(String(64), unique=True)
+    customer_id: Mapped[str] = fk("customer")
+    ship_date: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class DeliveryLine(Prov, Base):
+    __tablename__ = "delivery_line"
+    delivery_id: Mapped[str] = fk("delivery")
+    batch_id: Mapped[str] = fk("batch")
+    qty: Mapped[int | None] = mapped_column(Integer)
+    value: Mapped[float | None] = mapped_column(Float)
+    serial_from: Mapped[int | None] = mapped_column(Integer)
+    serial_to: Mapped[int | None] = mapped_column(Integer)
+
+
+class QualityTest(Prov, Base):
+    """Quality tests and process parameters (kind distinguishes them)."""
+
+    __tablename__ = "quality_test"
+    kind: Mapped[str] = mapped_column(String(16))  # test | process_parameter
+    batch_id: Mapped[str | None] = fk("batch", nullable=True)
+    material_lot_id: Mapped[str | None] = fk("material_lot", nullable=True)
+    production_run_id: Mapped[str | None] = fk("production_run", nullable=True)
+    parameter: Mapped[str] = mapped_column(String(128))
+    value: Mapped[float | None] = mapped_column(Float)
+    unit: Mapped[str | None] = mapped_column(String(32))
+    spec_min: Mapped[float | None] = mapped_column(Float)
+    spec_max: Mapped[float | None] = mapped_column(Float)
+    tested_at: Mapped[datetime | None] = mapped_column(DateTime)
+    context: Mapped[dict | None] = mapped_column(JSON)  # e.g. equipment, serial mapping
+
+
+class ShipmentVolume(Prov, Base):
+    """Units shipped per product per period (denominator for rates)."""
+
+    __tablename__ = "shipment_volume"
+    __table_args__ = (UniqueConstraint("product_id", "period"),)
+    product_id: Mapped[str] = fk("product")
+    period: Mapped[str] = mapped_column(String(7))  # YYYY-MM
+    units: Mapped[int] = mapped_column(Integer)
+
+
+# ---------------------------------------------------------------- complaints
+class Complaint(Prov, Base):
+    __tablename__ = "complaint"
+    __table_args__ = (UniqueConstraint("source_system", "source_id"),)
+    received_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    raw_text: Mapped[str] = mapped_column(Text)  # immutable (trigger)
+    customer_id: Mapped[str | None] = fk("customer", nullable=True)
+    product_id: Mapped[str | None] = fk("product", nullable=True)
+    reported_batch_text: Mapped[str | None] = mapped_column(String(128))
+    reported_serial_text: Mapped[str | None] = mapped_column(String(128))
+    channel: Mapped[str | None] = mapped_column(String(32))
+    severity_reported: Mapped[str | None] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="new")
+    safety_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    dq_score: Mapped[float | None] = mapped_column(Float)
+    root_cause_text: Mapped[str | None] = mapped_column(Text)
+    corrective_action_text: Mapped[str | None] = mapped_column(Text)
+    action_effective: Mapped[bool | None] = mapped_column(Boolean)
+    embedding: Mapped[bytes | None] = mapped_column(LargeBinary)
+    embedding_model_version: Mapped[str | None] = mapped_column(String(64))
+
+
+class ComplaintBatchLink(Prov, Base):
+    """Complaint-to-batch link. Gate H1/H4: confirmed needs a human decider; method,
+    score and alternatives are always stored."""
+
+    __tablename__ = "complaint_batch_link"
+    __table_args__ = (
+        UniqueConstraint("complaint_id", "batch_id"),
+        CheckConstraint("status IN ('confirmed','candidate','rejected')", name="ck_link_status"),
+        CheckConstraint(
+            "status != 'confirmed' OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)",
+            name="ck_link_confirmed_needs_human",
+        ),
+    )
+    complaint_id: Mapped[str] = fk("complaint")
+    batch_id: Mapped[str] = fk("batch")
+    status: Mapped[str] = mapped_column(String(16), default="candidate")
+    method: Mapped[str] = mapped_column(String(64))
+    score: Mapped[float | None] = mapped_column(Float)
+    alternatives: Mapped[list | None] = mapped_column(JSON)
+    evidence: Mapped[dict | None] = mapped_column(JSON)  # source record references
+    decided_by: Mapped[str | None] = mapped_column(String(64))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class ComplaintLabel(Prov, Base):
+    __tablename__ = "complaint_label"
+    __table_args__ = (
+        CheckConstraint("source IN ('rule','model','human','historical')", name="ck_label_source"),
+    )
+    complaint_id: Mapped[str] = fk("complaint")
+    taxonomy_version: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(64), index=True)
+    confidence: Mapped[float | None] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(16))
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=True)
+    reviewer: Mapped[str | None] = mapped_column(String(64))
+
+
+# ---------------------------------------------------------------- incidents
+class Incident(Prov, Base):
+    __tablename__ = "incident"
+    title: Mapped[str] = mapped_column(String(256))
+    status: Mapped[str] = mapped_column(String(24), default="candidate")
+    risk_score: Mapped[float | None] = mapped_column(Float)
+    uncertainty: Mapped[float | None] = mapped_column(Float)
+    risk_config_version: Mapped[int | None] = mapped_column(Integer)
+    novelty_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class IncidentComplaint(Prov, Base):
+    __tablename__ = "incident_complaint"
+    __table_args__ = (UniqueConstraint("incident_id", "complaint_id"),)
+    incident_id: Mapped[str] = fk("incident")
+    complaint_id: Mapped[str] = fk("complaint")
+    link_score: Mapped[float | None] = mapped_column(Float)
+    explanation: Mapped[dict | None] = mapped_column(JSON)
+    membership: Mapped[str] = mapped_column(String(24), default="member")  # member|watch|pending_batch
+    added_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class IncidentScope(Prov, Base):
+    __tablename__ = "incident_scope"
+    __table_args__ = (
+        CheckConstraint(
+            "impact_status IN ('confirmed','potential','unverified')", name="ck_scope_impact"
+        ),
+    )
+    incident_id: Mapped[str] = fk("incident")
+    entity_type: Mapped[str] = mapped_column(String(32))
+    entity_id: Mapped[str] = mapped_column(String(36))
+    impact_status: Mapped[str] = mapped_column(String(16))
+    basis: Mapped[dict | None] = mapped_column(JSON)
+
+
+class Hypothesis(Prov, Base):
+    """Hypotheses are kept apart from verified findings (gate H3)."""
+
+    __tablename__ = "hypothesis"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('proposed','investigating','supported','refuted','verified')",
+            name="ck_hyp_state",
+        ),
+        CheckConstraint(
+            "state != 'verified' OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)",
+            name="ck_hyp_verified_needs_qm",
+        ),
+    )
+    incident_id: Mapped[str] = fk("incident")
+    domain: Mapped[str | None] = mapped_column(String(32))
+    statement: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String(16), default="proposed")
+    verified_by: Mapped[str | None] = mapped_column(String(64))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Evidence(Prov, Base):
+    __tablename__ = "evidence"
+    __table_args__ = (CheckConstraint("length(source_ref) > 0", name="ck_evidence_source_ref"),)
+    source_ref: Mapped[str] = mapped_column(String(256))  # mandatory: no fabricated evidence
+    description: Mapped[str | None] = mapped_column(Text)
+    weight: Mapped[str] = mapped_column(String(8), default="low")
+    added_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class EvidenceLink(Prov, Base):
+    __tablename__ = "evidence_link"
+    __table_args__ = (
+        CheckConstraint("direction IN ('supports','contradicts')", name="ck_evlink_dir"),
+    )
+    hypothesis_id: Mapped[str] = fk("hypothesis")
+    evidence_id: Mapped[str] = fk("evidence")
+    direction: Mapped[str] = mapped_column(String(12))
+    added_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class CheckTemplate(Prov, Base):
+    __tablename__ = "check_template"
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    domain: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(256))
+    applicability: Mapped[dict | None] = mapped_column(JSON)
+    expected_result: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="approved")
+
+
+class CheckTask(Prov, Base):
+    __tablename__ = "check_task"
+    incident_id: Mapped[str] = fk("incident")
+    template_id: Mapped[str | None] = fk("check_template", nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    owner: Mapped[str | None] = mapped_column(String(64))
+    due: Mapped[datetime | None] = mapped_column(DateTime)
+    result: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="open")
+
+
+class Capa(Prov, Base):
+    __tablename__ = "capa"
+    incident_id: Mapped[str] = fk("incident")
+    description: Mapped[str] = mapped_column(Text)
+    owner: Mapped[str | None] = mapped_column(String(64))
+    due: Mapped[datetime | None] = mapped_column(DateTime)
+    scope: Mapped[str | None] = mapped_column(Text)
+    verification_method: Mapped[str | None] = mapped_column(Text)
+    effectiveness_review_date: Mapped[datetime | None] = mapped_column(DateTime)
+    outcome: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="proposed")
+
+
+class Resolution(Prov, Base):
+    __tablename__ = "resolution"
+    complaint_id: Mapped[str | None] = fk("complaint", nullable=True)
+    incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    customer_id: Mapped[str | None] = fk("customer", nullable=True)
+    remedy_tier: Mapped[str] = mapped_column(String(2))
+    option: Mapped[str | None] = mapped_column(String(64))
+    rule_id: Mapped[str | None] = mapped_column(String(16))
+    policy_version: Mapped[int | None] = mapped_column(Integer)
+    inputs: Mapped[dict | None] = mapped_column(JSON)
+    flags: Mapped[list | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="proposed")
+    proposed_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class Approval(Prov, Base):
+    """Human approval for money, quarantine and safety actions (gate H2)."""
+
+    __tablename__ = "approval"
+    __table_args__ = (CheckConstraint("decision IN ('approved','rejected')", name="ck_appr_dec"),)
+    resolution_id: Mapped[str | None] = fk("resolution", nullable=True)
+    subject_type: Mapped[str] = mapped_column(String(32), default="resolution")
+    subject_id: Mapped[str | None] = mapped_column(String(36))
+    approver: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Draft(Prov, Base):
+    __tablename__ = "draft"
+    resolution_id: Mapped[str | None] = fk("resolution", nullable=True)
+    incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    generator: Mapped[str] = mapped_column(String(32), default="template")
+
+
+class Alert(Prov, Base):
+    __tablename__ = "alert"
+    kind: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[str] = mapped_column(String(16), default="info")
+    message: Mapped[str] = mapped_column(Text)
+    incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    complaint_id: Mapped[str | None] = fk("complaint", nullable=True)
+    acknowledged_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class Checklist(Prov, Base):
+    __tablename__ = "checklist"
+    line_id: Mapped[str | None] = fk("line", nullable=True)
+    period: Mapped[str | None] = mapped_column(String(7))
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    approved_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class ChecklistItem(Prov, Base):
+    __tablename__ = "checklist_item"
+    checklist_id: Mapped[str] = fk("checklist")
+    text: Mapped[str] = mapped_column(Text)
+    citing_incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    done_by: Mapped[str | None] = mapped_column(String(64))
+
+
+# ---------------------------------------------------------------- users and audit
+class User(Prov, Base):
+    __tablename__ = "user"
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(256))
+    role: Mapped[str] = mapped_column(String(8))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class SessionToken(Base):
+    __tablename__ = "session"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("user.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_event"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    actor: Mapped[str] = mapped_column(String(64))
+    action: Mapped[str] = mapped_column(String(64))
+    entity: Mapped[str] = mapped_column(String(128))
+    before: Mapped[dict | None] = mapped_column(JSON)
+    after: Mapped[dict | None] = mapped_column(JSON)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+

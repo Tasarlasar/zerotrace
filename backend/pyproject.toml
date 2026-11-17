@@ -1,0 +1,26 @@
+[project]
+name = "zerotrace"
+version = "0.1.0"
+description = "ZeroTrace: complaint-to-batch traceability and guided investigation"
+requires-python = ">=3.12"
+
+[project.scripts]
+zerotrace-cli = "zerotrace.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 130
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+"src/zerotrace/synth/scenarios.py" = ["E501"]  # long acceptance-text strings

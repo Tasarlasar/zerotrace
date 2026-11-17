@@ -1,0 +1,24 @@
+# TRD section 9. Values are defaults to be set by ABT-CPD. Humans approve every remedy.
+tiers:
+  "0": {description: Acknowledgement and information only, cap: null, approver: CSA}
+  "1": {description: Replacement or refund for affected units, cap_value: 100, cap_units: 2, approver: CSA}
+  "2": {description: Higher-value replacement or credit, cap_value: 1000, approver: CSL_or_QM}
+  "3": {description: Large or consequential claims, above: 1000, approver: commercial_with_QM}
+  S: {description: Safety-critical, approver: QM_immediately}
+rules:
+  R-001: {when: safety_flag, outcome: tier S; block drafts; urgent QM task}
+  R-010: {when: batch confirmed in open incident with confirmed impact and value within tier 1 cap, outcome: tier 1 replacement or refund}
+  R-011: {when: batch impact potential or unverified and value within tier 1 cap, outcome: tier 1 wording that does not assert cause}
+  R-020: {when: value in tier 2 range or quantity above 2 units, outcome: tier 2}
+  R-030: {when: 3 or more claims in 90 days, outcome: flag repeat_claimant}
+  R-031: {when: claimed value exceeds delivery record value, outcome: flag value_mismatch}
+  R-040: {when: incident in scope and customer has not complained, outcome: proactive outreach draft}
+  R-050: {when: unknown cause and customer asks for update, outcome: interim update draft}
+  R-060: {when: incident reaches CauseVerified, outcome: closure update draft for customers in scope}
+service_levels:
+  acknowledge_business_hours: 4
+  acknowledge_safety_hours: 1
+  remedy_proposal_business_days: 1
+  remedy_offer_business_hours: 4
+  interim_update_business_days: 3
+  fulfilment_business_days: 3

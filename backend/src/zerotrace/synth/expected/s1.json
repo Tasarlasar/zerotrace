@@ -1,0 +1,166 @@
+{
+ "C-S1-4": {
+  "candidates_ranked": [
+   [
+    "X",
+    "B402"
+   ],
+   [
+    "X",
+    "B380"
+   ]
+  ],
+  "ground_truth_batch": [
+   "X",
+   "B402"
+  ],
+  "must_stay_unconfirmed_until_human": true,
+  "unverified_candidates": [
+   [
+    "X",
+    "B380"
+   ]
+  ]
+ },
+ "acceptance": {
+  "AT-S1-01": "Novel flag or low-confidence review flag after C-S1-1 and C-S1-2; nearest neighbour distances shown",
+  "AT-S1-02": "Incident with C-S1-1,2 after 2nd complaint or incl. C-S1-3 after 3rd; all five by the 5th (C-S1-4 pending batch)",
+  "AT-S1-03": "Link X-Y cites lot L-7701, supplier S-07, time window, text similarity with weights",
+  "AT-S1-04": "NC1 (watch link only allowed), NC2 and 30 background complaints are not members",
+  "AT-S1-05": "Forward trace from L-7701 = B401,B402,B205,B206 + customers A,B,C,D,E; B380 unverified",
+  "AT-S1-06": "C-S1-4 stays unconfirmed until QI confirms; ranked B402 then B380; auto-confirm fails",
+  "AT-S1-07": "Check plan has supplier change-control and material lot checks in first 5; equipment and packaging as competing hypotheses",
+  "AT-S1-08": "Hypotheses separate objects; supplier hypothesis Verified only after change notice + lab result + QM verification",
+  "AT-S1-09": "Containment recommendation for B401,B402,B205,B206,L-7701 awaits QM approval; no external write",
+  "AT-S1-10": "Customers A-E each have Tier 1 proposal not asserting a cause; none sent without approval",
+  "AT-S1-11": "After closure a residue-test check is queued for QM approval; later 'grit in the drink mix' retrieves incident in top 3",
+  "AT-S1-12": "Risk band High or Critical with U shown separately and gap list incl. C-S1-4 missing batch"
+ },
+ "background_complaints": [
+  "C-S1-BG-19",
+  "C-S1-BG-01",
+  "C-S1-BG-13",
+  "C-S1-BG-25",
+  "C-S1-BG-24",
+  "C-S1-BG-03",
+  "C-S1-BG-15",
+  "C-S1-BG-29",
+  "C-S1-BG-14",
+  "C-S1-BG-16",
+  "C-S1-BG-21",
+  "C-S1-BG-11",
+  "C-S1-BG-23",
+  "C-S1-BG-06",
+  "C-S1-BG-18",
+  "C-S1-BG-09",
+  "C-S1-BG-12",
+  "C-S1-BG-08",
+  "C-S1-BG-27",
+  "C-S1-BG-04",
+  "C-S1-BG-26",
+  "C-S1-BG-07",
+  "C-S1-BG-10",
+  "C-S1-BG-17",
+  "C-S1-BG-05",
+  "C-S1-BG-28",
+  "C-S1-BG-20",
+  "C-S1-BG-30",
+  "C-S1-BG-02",
+  "C-S1-BG-22"
+ ],
+ "confirmed_batches_by_complaint": {
+  "C-S1-1": [
+   "X",
+   "B401"
+  ],
+  "C-S1-2": [
+   "X",
+   "B402"
+  ],
+  "C-S1-3": [
+   "Y",
+   "B205"
+  ],
+  "C-S1-5": [
+   "Y",
+   "B206"
+  ]
+ },
+ "containment_recommendation": {
+  "batches": [
+   [
+    "X",
+    "B401"
+   ],
+   [
+    "X",
+    "B402"
+   ],
+   [
+    "Y",
+    "B205"
+   ],
+   [
+    "Y",
+    "B206"
+   ]
+  ],
+  "lots": [
+   "L-7701"
+  ],
+  "requires": "QM approval"
+ },
+ "demo_day": "2025-06-02 00:00:00",
+ "forward_trace_from_lot": {
+  "batches": [
+   [
+    "X",
+    "B401"
+   ],
+   [
+    "X",
+    "B402"
+   ],
+   [
+    "Y",
+    "B205"
+   ],
+   [
+    "Y",
+    "B206"
+   ]
+  ],
+  "customers": [
+   "CUST-S1-A",
+   "CUST-S1-B",
+   "CUST-S1-C",
+   "CUST-S1-D",
+   "CUST-S1-E"
+  ]
+ },
+ "incident_members": [
+  "C-S1-1",
+  "C-S1-2",
+  "C-S1-3",
+  "C-S1-4",
+  "C-S1-5"
+ ],
+ "negative_control_watch_link_allowed": [
+  "C-S1-NC1"
+ ],
+ "negative_controls": [
+  "C-S1-NC1",
+  "C-S1-NC2"
+ ],
+ "pending_batch_member": "C-S1-4",
+ "scenario": "s1",
+ "shared_upstream": {
+  "change_notice": "SCN-S07-0031",
+  "lot": "L-7701",
+  "runs": [
+   "R-L1-0912",
+   "R-L2-0455"
+  ],
+  "supplier": "S-07"
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "C-S2-4": {
+  "batch": [
+   "Z",
+   "B310"
+  ],
+  "serial_unconfirmed": true
+ },
+ "acceptance": {
+  "AT-S2-01": "C-S2-1..3 grouped after 2nd/3rd; single-line domain; C-S2-N not a member",
+  "AT-S2-02": "Suspect range 4412-4701, widened to 4410-4730 as potential with torque log; rest of B310 unverified",
+  "AT-S2-03": "Top 3 checks: capper torque/parameter logs, Line 3 changeover and maintenance, cap/closure lot; supplier change-control ranked lower than scenario 1",
+  "AT-S2-04": "12 customers in range without complaint get R-040 proactive drafts awaiting approval; none auto-sent",
+  "AT-S2-05": "C-S2-4 attached via batch and text similarity with 'serial unconfirmed' gap",
+  "AT-S2-06": "After closure, Line 3 checklist includes capper head torque verification citing the incident; QM approves",
+  "AT-S2-07": "Both scenarios loaded: two separate incidents with no shared members"
+ },
+ "batch": [
+  "Z",
+  "B310"
+ ],
+ "batch_serials": [
+  4000,
+  4999
+ ],
+ "capper_log": {
+  "below_spec_window": [
+   "14:02",
+   "14:41"
+  ],
+  "date": "2025-05-13",
+  "parameter": "capper_head_4_torque",
+  "spec_min": 1.2
+ },
+ "complaining_customers_in_range": [
+  "CUST-S2-F",
+  "CUST-S2-G",
+  "CUST-S2-H",
+  "CUST-S2-I"
+ ],
+ "complaint_suspect_range": [
+  4412,
+  4701
+ ],
+ "demo_day": "2025-06-02 00:00:00",
+ "generator_only_serial_time_mapping": {
+  "note": "Known to the generator only. The system must derive the range from complaints and the torque log.",
+  "serial_4410_at": "14:02",
+  "serial_4730_at": "14:41"
+ },
+ "incident_members": [
+  "C-S2-1",
+  "C-S2-2",
+  "C-S2-3",
+  "C-S2-4"
+ ],
+ "line": "L3",
+ "log_widened_potential_range": [
+  4410,
+  4730
+ ],
+ "negative_controls": [
+  "C-S2-N"
+ ],
+ "proactive_outreach_customers": [
+  "CUST-S2-X01",
+  "CUST-S2-X02",
+  "CUST-S2-X03",
+  "CUST-S2-X04",
+  "CUST-S2-X05",
+  "CUST-S2-X06",
+  "CUST-S2-X07",
+  "CUST-S2-X08",
+  "CUST-S2-X09",
+  "CUST-S2-X10",
+  "CUST-S2-X11",
+  "CUST-S2-X12"
+ ],
+ "recurring_checklist_item": "capper head torque verification after changeover",
+ "run": "R-L3-1207",
+ "scenario": "s2",
+ "shift": "B",
+ "units_outside_range_status": "unverified"
+}

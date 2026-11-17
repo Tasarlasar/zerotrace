@@ -1,0 +1,17 @@
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2
+sqlalchemy>=2
+pyyaml
+numpy
+scipy
+scikit-learn
+statsmodels
+argon2-cffi
+python-multipart
+httpx
+pytest
+pytest-cov
+ruff
+rapidfuzz
+openpyxl

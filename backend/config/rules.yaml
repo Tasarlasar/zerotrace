@@ -1,0 +1,12 @@
+# Keyword rules. Safety keywords are deliberately biased toward false positives.
+keyword_rules:
+  contamination: [foreign, particle, residue, glass, metal, hair, plastic piece, contaminat, grit]
+  infestation: [insect, weevil, larva, moth, worm, bug, infest]
+  packaging: [seal, torn, dent, leak, label, carton, damaged pack, wrapper]
+  sensory: [smell, taste, odour, odor, flavour, colour, texture, rancid, cloudy]
+  weight_quantity: [underweight, short, fill, quantity, weight, missing unit]
+  physical_defect: [broken, crack, chipped, deform, scratch, burr]
+  process_related: [cap loose, torque, mixing, filling, coding, misprint, date code]
+  product_quality_deviation: [out of spec, specification, potency, ph ,viscosity, assay]
+  customer_specific: [specific requirement, our spec, customer standard, agreed spec]
+safety_keywords: [illness, ill , sick, vomit, injur, allergic, allergen, choke, cut my, blood, hospital, glass, metal]

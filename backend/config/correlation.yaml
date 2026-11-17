@@ -1,0 +1,12 @@
+# TRD D3: additive weighted scorer; every term is reported in the link explanation.
+weights:
+  shared_material_lot: 0.30
+  shared_supplier: 0.10
+  shared_line_or_run: 0.15
+  same_product: 0.10
+  text_similarity: 0.25
+  time_proximity: 0.10
+incident_threshold: 0.55
+watch_threshold: 0.35
+half_life_days: 14
+min_component_size: 2
