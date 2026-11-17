@@ -51,6 +51,7 @@ class Profile:
     firm: dict[str, dict[str, str]] = field(default_factory=dict)       # kind -> {id: code}
     cand: list[tuple[float, dict[str, dict[str, str]]]] = field(default_factory=list)  # (p, sets)
     has_firm: bool = False
+    spec: dict[str, float] = field(default_factory=dict)   # entity id -> specificity factor in (0, 1]
 
 
 class ProfileBuilder:
@@ -60,6 +61,24 @@ class ProfileBuilder:
         self._family: dict[str, str | None] = {}
         self._cache: dict[str, Profile] = {}
         self._codes: dict[str, str] = {}
+        self._lot_spec: dict[str, float] | None = None
+        self._lot_n: dict[str, int] = {}
+        self._spec_cache: dict[str, float] = {}
+    def lot_specificity(self) -> dict[str, float]:
+        """IDF-style factor per material lot: log(N / n) / log(N), N = all batches, n = batches
+        the lot feeds. A lot in one batch scores 1.0; a lot in every batch scores 0."""
+        if self._lot_spec is None:
+            from sqlalchemy import func
+
+            from zerotrace.models import RunMaterial
+            total = self.s.scalar(select(func.count(Batch.id))) or 0
+            rows = self.s.execute(
+                select(RunMaterial.material_lot_id, func.count(func.distinct(Batch.id)))
+                .join(Batch, Batch.production_run_id == RunMaterial.production_run_id)
+                .group_by(RunMaterial.material_lot_id)).all()
+            self._lot_spec = {lid: _idf(n, total) for lid, n in rows}
+            self._lot_n = {lid: n for lid, n in rows}
+        return self._lot_spec
 
     def invalidate(self, complaint_id: str) -> None:
         self._cache.pop(complaint_id, None)
@@ -78,6 +97,8 @@ class ProfileBuilder:
                 up = self._upstream[bid] = upstream_profile(self.s, bid)
             sets["batch"][bid] = self._batch_code(bid)
             sets["lot"].update(up["lots"])
+            spec = self.lot_specificity()
+            self._spec_cache.update({lid: spec.get(lid, 1.0) for lid in up["lots"]})
             sets["supplier"].update(up["suppliers"])
             if up["run"]:
                 sets["run"][up["run"][0]] = up["run"][1]
@@ -110,26 +131,43 @@ class ProfileBuilder:
             links = bc.candidate_links(self.s, c.id)
             for bid, p in bc.candidate_probabilities(links).items():
                 prof.cand.append((p, self._sets_for([bid])))
+        prof.spec = {lid: self._spec_cache[lid] for kinds in [prof.firm] + [c for _, c in prof.cand]
+                     for lid in kinds.get("lot", {}) if lid in self._spec_cache}
         self._cache[c.id] = prof
         return prof
 
 
-def _overlap(a: Profile, b: Profile, kind: str, factor: float) -> tuple[float, list[str], bool]:
-    """Value in [0,1], shared codes, whether unconfirmed candidates were used."""
+def _idf(n: int, total: int) -> float:
+    if total <= 1 or n <= 0:
+        return 1.0
+    return round(max(0.0, math.log(total / n) / math.log(total)), 4)
+def _spec(a: Profile, b: Profile, kind: str, ids: set[str]) -> tuple[float, dict[str, float]]:
+    """Best specificity among the shared entities (only lots carry a factor; a batch, run or
+    line is a single unit and counts 1.0). Returns (factor, {code: factor})."""
+    if kind != "lot" or not ids:
+        return 1.0, {}
+    per = {i: a.spec.get(i, b.spec.get(i, 1.0)) for i in ids}
+    return max(per.values()), per
+def _overlap(a: Profile, b: Profile, kind: str, factor: float) -> tuple[float, list[str], bool, dict]:
+    """Value in [0,1], shared codes, whether unconfirmed candidates were used, specificity."""
     if a.has_firm and b.has_firm:
         shared = set(a.firm[kind]) & set(b.firm[kind])
-        return (1.0 if shared else 0.0), sorted(a.firm[kind][i] for i in shared), False
+        sp, per = _spec(a, b, kind, shared)
+        return ((sp if shared else 0.0), sorted(a.firm[kind][i] for i in shared), False,
+                {a.firm[kind][i]: f for i, f in per.items()})
     if a.has_firm == b.has_firm:     # both lack firm batches: no identifier evidence
-        return 0.0, [], False
+        return 0.0, [], False, {}
     firm, pend = (a, b) if a.has_firm else (b, a)
-    value, codes = 0.0, set()
+    value, codes, specs = 0.0, set(), {}
     for p, sets in pend.cand:
         shared = set(sets[kind]) & set(firm.firm[kind])
         if shared:
-            value += p
+            sp, per = _spec(a, b, kind, shared)
+            value += p * sp
             codes |= {sets[kind][i] for i in shared}
+            specs.update({sets[kind][i]: f for i, f in per.items()})
     value = min(value, 1.0) * factor
-    return value, sorted(codes), value > 0
+    return value, sorted(codes), value > 0, specs
 
 
 def score_pair(a: Profile, b: Profile, cfg: dict) -> dict:
@@ -137,11 +175,14 @@ def score_pair(a: Profile, b: Profile, cfg: dict) -> dict:
     terms, used_cand = [], False
     for kind in KINDS:
         name = TERM_FOR_KIND[kind]
-        val, codes, cand = _overlap(a, b, kind, cfg["candidate_evidence_factor"])
+        val, codes, cand, specs = _overlap(a, b, kind, cfg["candidate_evidence_factor"])
         used_cand |= cand
-        terms.append({"term": name, "value": round(val, 4), "weight": w[name],
-                      "contribution": round(val * w[name], 4), "shared": codes,
-                      "from_unconfirmed_candidates": cand})
+        term = {"term": name, "value": round(val, 4), "weight": w[name],
+                "contribution": round(val * w[name], 4), "shared": codes,
+                "from_unconfirmed_candidates": cand}
+        if specs:
+            term["specificity"] = specs
+        terms.append(term)
     if a.has_firm and b.has_firm:
         none_shared = all(t["value"] == 0 for t in terms if t["term"] != "shared_supplier")
         mism = 1.0 if none_shared else 0.0
@@ -178,7 +219,9 @@ def summarise(terms: list[dict], a: Profile, b: Profile) -> str:
             continue
         if t.get("shared"):
             tail = " (unconfirmed candidate)" if t.get("from_unconfirmed_candidates") else ""
-            parts.append(f"{t['term']} {', '.join(t['shared'])}{tail} +{t['contribution']:.3f}")
+            sp = t.get("specificity") or {}
+            codes = ", ".join(f"{c} (specificity {sp[c]:.2f})" if c in sp else c for c in t["shared"])
+            parts.append(f"{t['term']} {codes}{tail} +{t['contribution']:.3f}")
         elif t["term"] == "time_proximity":
             parts.append(f"{t['hours_apart']} h apart +{t['contribution']:.3f}")
         elif t["term"] == "text_similarity":

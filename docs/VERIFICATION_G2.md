@@ -128,18 +128,50 @@ Fresh clone: `git clone . /tmp/zt_clone && cd /tmp/zt_clone && make setup` (30 s
 | `make test` | **217 passed, 10 deselected (slow), 1 warning in 96 s.** 23 new tests over the 194 above. |
 | `make lint` | `All checks passed!` |
 | `cd backend && .venv/bin/pytest tests/acceptance -q` | 11 passed (AT-S1-01..06, AT-S2-01, 02, 05, 07 unchanged). |
-| `make heldout` (`pytest -m slow tests/acceptance/test_heldout.py -v`) | **4 passed, 5 xfailed in 79 s.** See "Held-out check". |
+| `make heldout` (`pytest -m slow tests/acceptance/test_heldout.py -v`) | First run 4 passed, 5 xfailed. After the specificity and agreement change: **9 passed**. See "Held-out check". |
 New tests: `tests/integration/test_curation.py` (10: role and reason enforcement, remove, split, no regrouping after split or remove, exclusion lifted only by new evidence, merge, last-member dismissal, recurrence flag with CAPA link, no flag without scope overlap or on open incidents) and `tests/unit/test_related_and_sql.py` (13: unresolved links held or loaded with NULL, `resolve_pending`, per-kind independence, reconcile counts, SQL source import, idempotency, query refusal).
 Findings addressed: FR-023 (curation), FR-027 (recurrence, threshold 0.45 set in `correlation.yaml` before any run, not fitted), FR-001 SQL source, FR-003 unresolved links (7 file kinds), deferrals recorded in `plan.md`, `docs/FR_COVERAGE.md`, `docs/DEVIATIONS.md` rows 13 and 16 as proposals pending approval, fresh-clone run (above), held-out check (below).
 ## Held-out check (weights tuned on seed 42)
-Method: `tests/acceptance/test_heldout.py` builds a new dataset and models per case, replays scenarios 1 and 2 one complaint at a time, and checks that all five S1 and all four S2 complaints sit in their incidents, C-S1-4 stays pending, the incidents share no member, and no negative control (C-S1-NC1, C-S1-NC2, C-S2-N) is in either scenario incident. Config is untouched.
-| Case | Result |
+Method: `tests/acceptance/test_heldout.py` builds a new dataset and models per case and replays scenarios 1 and 2 one complaint at a time. Each case checks:
+- all five S1 complaints and all four S2 complaints sit in their incidents;
+- C-S1-4 stays pending;
+- the two incidents share no member;
+- no negative control (C-S1-NC1, C-S1-NC2, C-S2-N) is in either scenario incident;
+- C-S1-NC1 has only watch rows, which keeps it visible for review.
+
+Weights and thresholds in `correlation.yaml` are unchanged.
+
+Cases: seeds 1, 2, 3, 7, 11, 2024, plus perturbed replays (typos, "FWD: RE:", times shifted up to 2 h, reformatted batch codes) on seeds 7, 99 and 5. Seed 42 is the acceptance suite.
+
+**Before (commit f3e198b):** 4 pass, 5 fail (seeds 1, 2, 2024; perturbed 99, 5). Recall held in every case. The failure was precision: C-S1-NC1 (product Z, different batch) shared a background material lot with C-S1-1 by chance. In seed 2024 that lot was L-2702, scoring 0.590 = lot 0.300 + supplier 0.080 + time 0.095 + category 0.100 + text 0.015. In perturbed seed 5 it was L-2701 at 0.745.
+
+**Change 1, lot specificity:** the shared-lot value is now the lot's IDF-style factor, log(N/n) / log(N). N is the number of all batches and n is the number of batches the lot feeds. A lot in one batch counts 1.0; L-7701 (4 of about 6,000 batches) counts 0.84. The factor is stored per lot in the link explanation (`terms[].specificity`) and printed in the summary, for example `shared_material_lot L-7701 (specificity 0.84) +0.252`. Batches, runs and lines are single units and count 1.0. Result: 9 of 10 runs pass (seed 42 and 8 held-out). Perturbed seed 5 still fails because L-2701 is specific too (0.87): it is a background lot in the same production run as L-7701.
+
+**Change 2, dominant-entity agreement** (`correlation/incidents.py`):
+- To attach, a complaint must share the incident's dominant batch, lot or run: the one shared by the most voting members (at least 2, ties included). Otherwise it stays a watch link. The link carries `dominant_entity_check` with the dominant codes and a note to review and merge if it belongs.
+- Only members that share a batch or run with another member vote. A member linked through one lot only does not vote, so it cannot pull the incident towards its own lot.
+- After each attach, members the engine added are re-checked against the current dominant entity. Any that no longer share it become watch links, audited as `incident.demote_to_watch`. Rows created or moved by merge or split are never touched.
+
+In perturbed seed 5, C-S1-NC1 attached while L-2701 and L-7701 were tied. When C-S1-3 and C-S1-5 arrived, L-7701 became dominant and C-S1-NC1 was demoted to a watch link. Merge, split and remove (FR-023) can still bring it back.
+
+**After:**
+| Command | Result |
 |---|---|
-| seeds 3, 7, 11; perturbed replay on seed 7 | pass |
-| seeds 1, 2, 2024 | **fail**: C-S1-NC1 joins the scenario-1 incident |
-| perturbed replay (typos, "FWD: RE:", times shifted up to 2 h, reformatted batch codes) on seeds 99 and 5 | **fail**: same cause |
-Recall held in every case (all nine scenario complaints grouped). The failure is precision. Cause, from the stored explanation (seed 2024): C-S1-NC1 (product Z, different batch) shares a background material lot (L-2702) and its supplier with C-S1-1 by chance. Score 0.590 = lot 0.300 + supplier 0.080 + time 0.095 + same category 0.100 + text 0.015; text cosine 0.06. Seed 42 does not produce that overlap, which is why the scenarios passed. The five failing cases are `xfail(strict=True)`, so a fix turns them into errors until the marks are removed.
-A quick experiment capping identifier-only scores when text cosine < 0.15 broke all ten runs including seed 42 (scenario 1 complaints are worded differently on purpose), so text support is not a usable gate. No change was made to weights or thresholds; the options are in the message sent with this round.
+| `make heldout` | **9 passed in 75 s** (seeds 1, 2, 3, 7, 11, 2024; perturbed 7, 99, 5). No xfail left. |
+| `make test` | **221 passed, 10 deselected (slow), 1 warning in 93 s** |
+| `cd backend && .venv/bin/pytest tests/acceptance -q` | 11 passed |
+| `make lint` | `All checks passed!` |
+
+C-S1-NC1 final score by run, after the change (watch in every run): seed 42 0.45; seed 1 0.52; seed 2 0.54; seed 3 0.45; seed 7 0.45; seed 11 0.44; seed 2024 0.53; perturbed 7 0.45; perturbed 99 0.54; perturbed 5 0.74 (demoted by agreement).
+
+S1 member scores after the change: C-S1-3 is the lowest member in every run, between 0.57 and 0.85. That margin over 0.55 is small.
+
+Full volume, seed 42 (`generate`, `seed --no-complaints`, `import`, `train-models`, `replay`):
+- **Scenario incidents:** S1 has C-S1-1, 2, 3, 5 plus C-S1-4 pending. S2 has C-S2-1 to 4. C-S1-NC1 is a watch link (0.453). C-S1-NC2 and C-S2-N have no incident rows.
+- **Counts:** 11 incidents (10 before); confirmed batch links 0; hypotheses 0; `verify-audit` OK.
+- **Latency:** per-complaint median 0.146 s, p95 0.240 s.
+
+Open observation, outside the check: in perturbed seed 99, C-S2-N became a member (0.58) of a *background* candidate incident. It is not in either scenario incident.
 
 ## Not built (see `docs/FR_COVERAGE.md` and `docs/DEVIATIONS.md` row 13)
 

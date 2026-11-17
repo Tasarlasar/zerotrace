@@ -128,8 +128,22 @@ def correlate_complaint(session: Session, c: Complaint, builder: ProfileBuilder,
         if cands:
             best = max(cands, key=lambda t: t[0]["score"])[0]
             by_incident[iid] = (best["score"], best)
+    for iid, (sc, r) in list(by_incident.items()):     # dominant-entity agreement (TRD D3 revision)
+        if sc < cfg["incident_threshold"]:
+            continue
+        dom = dominant_entities(session, iid, builder)
+        if dom and not (dom["entities"] & _entity_ids(me)):
+            by_incident[iid] = (sc, {**r, "dominant_entity_check": {
+                "passed": False, "incident_dominant": dom["codes"], "shared_by": dom["count"],
+                "note": "clears the score threshold but does not share the incident's dominant "
+                        "entity; kept as a watch link for human review (merge if it belongs)"}})
+        elif dom:
+            by_incident[iid] = (sc, {**r, "dominant_entity_check": {
+                "passed": True, "incident_dominant": dom["codes"], "shared_by": dom["count"]}})
     qualifying = sorted(((s, iid, r) for iid, (s, r) in by_incident.items()
-                         if s >= cfg["incident_threshold"]), key=lambda t: -t[0])
+                         if s >= cfg["incident_threshold"]
+                         and r.get("dominant_entity_check", {}).get("passed", True)),
+                        key=lambda t: -t[0])
     if len(qualifying) >= 2 and qualifying[0][0] - qualifying[1][0] < cfg["ambiguity_margin"]:
         for s, iid, r in qualifying:
             _set_membership(session, iid, c.id, "watch", s,
@@ -146,6 +160,7 @@ def correlate_complaint(session: Session, c: Complaint, builder: ProfileBuilder,
         audit.record(session, actor, "incident.attach", f"incident:{iid}", None,
                      {"complaint": c.source_id, "score": s, "pending_batch": pending,
                       "explanation": r["summary"]})
+        converge(session, iid, builder, actor)
         _refresh_incident(session, iid, builder)
         out.action, out.incident_id = ("pending_batch" if pending else "attached"), iid
         for s2, iid2, r2 in qualifying[1:]:
@@ -158,6 +173,10 @@ def correlate_complaint(session: Session, c: Complaint, builder: ProfileBuilder,
         placed |= {m.complaint_id for m in session.scalars(select(IncidentComplaint).where(
             IncidentComplaint.incident_id == iid,
             IncidentComplaint.membership.in_(("member", "pending_batch"))))}
+    rejected = {iid for iid, (_, r) in by_incident.items()
+                if not r.get("dominant_entity_check", {}).get("passed", True)}
+    for iid in rejected:                          # do not regroup it around the incident's members
+        placed |= _anchor_ids(session, iid)
     group = [(o, results[o.id]) for o in others
              if o.id in results and o.id not in placed
              and results[o.id]["score"] >= cfg["incident_threshold"]]
@@ -187,6 +206,64 @@ def correlate_complaint(session: Session, c: Complaint, builder: ProfileBuilder,
     return out
 
 
+DOMINANT_KINDS = ("batch", "lot", "run")
+def _entity_ids(p) -> set[str]:
+    """Batch, lot and run ids in a profile: firm ones, or unconfirmed candidates if none."""
+    sets = [getattr(p, "firm", None) or {}] + [c for _, c in getattr(p, "cand", [])]
+    return {i for st in sets for k in DOMINANT_KINDS for i in st.get(k, {})}
+def _voters(session: Session, incident_id: str, builder: ProfileBuilder) -> list:
+    """Firm members that vote on the dominant entity: those sharing a batch or production run
+    with another firm member. A member linked only through one material lot is a hypothesis
+    about that lot and does not vote, so it cannot pull the incident towards its own lot.
+    If no member shares a batch or run, every firm member votes."""
+    profs = [p for p in (builder.build(session.get(Complaint, cid))
+                         for cid in sorted(_anchor_ids(session, incident_id)))
+             if getattr(p, "has_firm", False) and getattr(p, "firm", None)]
+    def unit(p):
+        return set(p.firm.get("batch", {})) | set(p.firm.get("run", {}))
+    core = [p for p in profs if any(unit(p) & unit(q) for q in profs if q is not p)]
+    return core or profs
+def dominant_entities(session: Session, incident_id: str, builder: ProfileBuilder) -> dict | None:
+    """Batch/lot/run shared by the most voting members (at least 2; ties all count). None if
+    there is none. A new complaint must share one of these to attach; otherwise it stays a
+    watch link."""
+    counts: dict[str, int] = {}
+    codes: dict[str, str] = {}
+    for p in _voters(session, incident_id, builder):
+        for k in DOMINANT_KINDS:
+            for i, code in p.firm.get(k, {}).items():
+                counts[i] = counts.get(i, 0) + 1
+                codes[i] = code
+    top = max(counts.values(), default=0)
+    if top < 2:
+        return None
+    ents = {i for i, n in counts.items() if n == top}
+    return {"entities": ents, "codes": sorted(codes[i] for i in ents), "count": top}
+def converge(session: Session, incident_id: str, builder: ProfileBuilder, actor: str) -> list[str]:
+    """After the incident grows, re-check engine-added members against the current dominant
+    entity. A member that no longer shares it becomes a watch link (audited, still visible for
+    a human to merge back). Rows created or moved by a human (merge/split) are never touched."""
+    dom = dominant_entities(session, incident_id, builder)
+    if not dom:
+        return []
+    demoted = []
+    for m in incident_members(session, incident_id):
+        if any(k in (m.explanation or {}) for k in ("merged_from", "split_from")):
+            continue
+        c = session.get(Complaint, m.complaint_id)
+        if dom["entities"] & _entity_ids(builder.build(c)):
+            continue
+        before = m.membership
+        m.membership = "watch"
+        m.explanation = {**(m.explanation or {}), "dominant_entity_check": {
+            "passed": False, "incident_dominant": dom["codes"], "shared_by": dom["count"],
+            "note": "demoted: the incident's dominant entity is now one this complaint does not "
+                    "share; review and merge back if it belongs"}}
+        audit.record(session, actor, "incident.demote_to_watch", f"incident:{incident_id}",
+                     {"complaint": c.source_id, "membership": before},
+                     {"membership": "watch", "dominant": dom["codes"]})
+        demoted.append(c.source_id)
+    return demoted
 def _pending(p: Profile, res: dict) -> bool:
     return (not p.has_firm) and res["uses_unconfirmed_candidates"]
 

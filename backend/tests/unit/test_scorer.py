@@ -91,3 +91,16 @@ def test_two_pending_complaints_have_no_identifier_evidence():
     p1 = prof("p1", 0, v, cand=[(1.0, firm())])
     p2 = prof("p2", 1, v, cand=[(1.0, firm())])
     assert terms(score_pair(p1, p2, CFG))["shared_batch"]["value"] == 0
+
+
+def test_lot_specificity_scales_the_lot_term_and_is_shown():
+    from zerotrace.correlation.scorer import _idf
+    assert _idf(1, 6000) == 1.0 and _idf(6000, 6000) == 0.0
+    assert _idf(4, 6000) > _idf(62, 6000)                        # a common lot counts less
+    a = prof("a", 0, sets=firm(lots=("L-COMMON",), batch="B1", run="R1"))
+    b = prof("b", 1, sets=firm(lots=("L-COMMON",), batch="B2", run="R2", line="L2"))
+    a.spec = b.spec = {"id-L-COMMON": 0.4}
+    t = terms(score_pair(a, b, CFG))["shared_material_lot"]
+    assert t["value"] == 0.4 and t["contribution"] == pytest.approx(0.12)
+    assert t["specificity"] == {"L-COMMON": 0.4}
+    assert "L-COMMON (specificity 0.40)" in score_pair(a, b, CFG)["summary"]

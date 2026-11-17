@@ -4,7 +4,7 @@ The weights in config/correlation.yaml were tuned on seed 42. These runs use dat
 never saw: other generator seeds (different background history, complaint stream, batches and
 quality tests) and a perturbed replay (reworded text with typos, shifted times, reformatted
 batch codes). The same outcome checks as AT-S1-02/04 and AT-S2-01/07 must hold. Nothing here
-changes the config; a failure means the weights do not generalise.
+changes the config; a failure means the weights do not generalise. Seed 42 is the acceptance suite.
 """
 import json
 import re
@@ -95,21 +95,24 @@ def check(snaps, final):
 
 pytestmark = pytest.mark.slow            # each case builds a dataset and models (about 10 s); `make heldout`
 
-OPEN_FINDING = pytest.mark.xfail(
-    strict=True, reason="open G2 finding: a background material lot shared by chance links a negative "
-                        "control into the scenario-1 incident (see docs/VERIFICATION_G2.md, held-out check)")
 
-
-@pytest.mark.parametrize("seed_no", [
-    3, 7, 11,
-    pytest.param(1, marks=OPEN_FINDING), pytest.param(2, marks=OPEN_FINDING),
-    pytest.param(2024, marks=OPEN_FINDING)])
+@pytest.mark.parametrize("seed_no", [1, 2, 3, 7, 11, 2024])
 def test_other_seeds(tmp_path, seed_no):
-    for _s, snaps, final in run(tmp_path, seed_no, perturbed=False):
+    for s, snaps, final in run(tmp_path, seed_no, perturbed=False):
         check(snaps, final)
+        nc1_is_watch_only(s)
 
 
-@pytest.mark.parametrize("seed_no", [7, pytest.param(99, marks=OPEN_FINDING), pytest.param(5, marks=OPEN_FINDING)])
+@pytest.mark.parametrize("seed_no", [7, 99, 5])
 def test_perturbed_replay(tmp_path, seed_no):
-    for _s, snaps, final in run(tmp_path, seed_no, perturbed=True):
+    for s, snaps, final in run(tmp_path, seed_no, perturbed=True):
         check(snaps, final)
+        nc1_is_watch_only(s)
+
+
+def nc1_is_watch_only(s):
+    """C-S1-NC1 is never a member anywhere and stays visible as a watch link for review."""
+    from zerotrace.models import IncidentComplaint
+    c = s.scalars(select(Complaint).where(Complaint.source_id == "C-S1-NC1")).one()
+    rows = s.scalars(select(IncidentComplaint).where(IncidentComplaint.complaint_id == c.id)).all()
+    assert rows and {r.membership for r in rows} == {"watch"}

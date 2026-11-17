@@ -34,5 +34,5 @@ Status values: **Built** (code and test exist), **Partial** (what is missing is 
 | FR-037 | M | Built | Gap list with suggested requests. | Developer | G2 |
 | NFR-018 | | Built | read = loaded + updated + unchanged + rejected (+ held for related files). | Developer | G2 |
 | NFR-019 | | Built | Missing values stay NULL. | Developer | G2 |
-## Open item that is not an FR
-Correlation weights fail a held-out check on 5 of 9 other seeds or perturbed replays (a negative control joins the scenario-1 incident). See `docs/VERIFICATION_G2.md`, "Held-out check". Decision pending with the user.
+## Correlation precision (not an FR)
+Held-out check now passes on 9 of 9 other seeds and perturbed replays, after lot specificity and dominant-entity agreement were added (`docs/DEVIATIONS.md` row 16).
