@@ -10,7 +10,7 @@ Environment: macOS, Python 3.12 venv, SQLite, Node 26, FastAPI 0.163, React 18, 
 | 4 | `cd backend && pytest` | **332 passed, 10 deselected (slow), 124 s.** G3 ended at 311; 21 new API tests (`tests/acceptance/test_api_scenarios.py`, `tests/integration/test_api_security.py`). |
 | 5 | `ruff check backend` | All checks passed. |
 | 6 | `cd frontend && npm run build && npm test` | `tsc` zero errors, build OK; vitest 5 passed (risk and uncertainty shown separately, n/a not zero, scope counts apart, Verify button not rendered without permission). |
-| 7 | `node frontend/scripts/screenshots.mjs ../docs/screenshots` (d) | Exit 0, 6 PNGs saved in `docs/screenshots/`. I opened the command centre, customer resolution and quality overview images: real data renders. |
+| 7 | `node frontend/scripts/screenshots.mjs ../docs/screenshots` (d) | Exit 0, 6 PNGs saved in `docs/screenshots/`. I opened all six images (command centre, incident overview, scope, investigation workspace, customer resolution, quality overview): real data renders in each. The review round re-opened 02 and 04 (risk 67.3 with uncertainty 0.11, five linked complaints, the C-S1-4 batch decision box, 60 ordered checks, five separate hypotheses, containment recommendation). |
 
 ## Scenario 1 through the API (live, full volume)
 - One incident holds C-S1-1, 2, 3, 5 as members and C-S1-4 as `pending_batch`. C-S1-NC1 is only a watch link.
@@ -37,4 +37,11 @@ Separate incident for C-S2-1..4 (N is a watch link), one batch B310, one run R-L
 - K3 repeat rate 0.87 uses product and category only (no line).
 
 ## Not verified
-Concurrency under load, API p95 timing on 24,000 rows (not measured), Postgres, a real LLM, tier 2/3 approval (no such roles), browser support other than Chromium, keyboard-only and contrast audits.
+Concurrency under load, Postgres, a real LLM, tier 2/3 approval (no such roles), browser support other than Chromium, keyboard-only and contrast audits.
+
+## Review round 1 (g4-verdict.json)
+| # | Command | Result |
+|---|---|---|
+| 8 | `cd backend && env -u ZT_DATA_DIR .venv/bin/pytest -m slow tests/integration/test_api_latency.py -s` (new) on `data/zerotrace.db` (23,952 complaints), 20 calls per path | Passed. p95: incidents list 11 ms, incident detail 4 ms, review queue 18 ms (limit 500 ms); Pareto 174 ms, trends 99 ms, chronic 71 ms, KPIs 183 ms (limit 3 s). Raw output in `docs/latency_output.txt`. Measured with the in-process TestClient, so it excludes network and browser rendering. |
+| 9 | `pytest tests/acceptance/test_demo_script.py` (new, plan 4.4) | Passed. Runs TRD 14.4 steps 1 to 6 through the API. Step 6's checklist generator is G5 and is not exercised (marker in the docstring). |
+Open findings awaiting a product decision: demo ranking (noise incident above scenario 1), SLA clocks on 2025 replay dates, risk-config/policy versioned edit endpoints.

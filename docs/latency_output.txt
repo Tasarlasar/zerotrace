@@ -1,0 +1,7 @@
+/api/v1/incidents: median 10 ms, p95 11 ms over 20 calls
+/api/v1/incidents/c7e0a10d-6cf2-48d1-bad6-eac618d676a0: median 3 ms, p95 4 ms over 20 calls
+/api/v1/review-queue: median 18 ms, p95 18 ms over 20 calls
+/api/v1/analytics/pareto: median 130 ms, p95 174 ms over 20 calls
+/api/v1/analytics/trends: median 94 ms, p95 99 ms over 20 calls
+/api/v1/analytics/chronic: median 70 ms, p95 71 ms over 20 calls
+/api/v1/kpis: median 175 ms, p95 183 ms over 20 calls
