@@ -1,8 +1,8 @@
 # Verification G2 (M3 Ingestion/classification + M4 Correlation/traceability)
 
 Environment: macOS, Python 3.12 venv (`backend/.venv`), SQLite, no Docker, no Postgres (`docs/ENVIRONMENT.md`).
-Commands run from `/Users/home/College/Sakthi Hack/zerotrace` unless a `cd` is shown. Results are from this working tree
-before the commit; there was no fresh-clone run for G2 (G1 had one). Deviations are in `docs/DEVIATIONS.md` (rows 8 to 15).
+Commands run from `/Users/home/College/Sakthi Hack/zerotrace` unless a `cd` is shown. Rows 1 to 14 are from the first G2 commit's
+working tree. The review-fix round (section "Review-fix round") was run from a fresh clone. Deviations are in `docs/DEVIATIONS.md` (rows 8 to 15).
 
 ## Commands and results
 
@@ -121,7 +121,27 @@ incident 4d1884dd score=1.0    novel=True members=['C-S2-1','C-S2-2','C-S2-3','C
 - Background replay complaints (`C-S1-BG-*`) form their own candidate incidents with historical complaints from the final days of history (for example `C-S1-BG-13, C-S1-BG-26, HC-023978, HC-023979`, 8 such incidents). They share a batch or lot and category, and none contains a scenario-1 member. They are unreviewed candidates, which is the intended output; whether the 0.55 threshold is right for real data is open (TRD 11.3 needs labelled evaluation).
 - Customer D's candidate list is B402 then B380 because of delivery recency (11.6 vs 46.6 days) before incident overlap is added; the overlap term (0.25) widens the gap after the complaint joins the incident.
 
-## Not built (listed in `docs/DEVIATIONS.md` row 13)
+## Review-fix round (after `g2-verdict.json`, commit f3e198b)
+Fresh clone: `git clone . /tmp/zt_clone && cd /tmp/zt_clone && make setup` (30 s), then:
+| Command | Result |
+|---|---|
+| `make test` | **217 passed, 10 deselected (slow), 1 warning in 96 s.** 23 new tests over the 194 above. |
+| `make lint` | `All checks passed!` |
+| `cd backend && .venv/bin/pytest tests/acceptance -q` | 11 passed (AT-S1-01..06, AT-S2-01, 02, 05, 07 unchanged). |
+| `make heldout` (`pytest -m slow tests/acceptance/test_heldout.py -v`) | **4 passed, 5 xfailed in 79 s.** See "Held-out check". |
+New tests: `tests/integration/test_curation.py` (10: role and reason enforcement, remove, split, no regrouping after split or remove, exclusion lifted only by new evidence, merge, last-member dismissal, recurrence flag with CAPA link, no flag without scope overlap or on open incidents) and `tests/unit/test_related_and_sql.py` (13: unresolved links held or loaded with NULL, `resolve_pending`, per-kind independence, reconcile counts, SQL source import, idempotency, query refusal).
+Findings addressed: FR-023 (curation), FR-027 (recurrence, threshold 0.45 set in `correlation.yaml` before any run, not fitted), FR-001 SQL source, FR-003 unresolved links (7 file kinds), deferrals recorded in `plan.md`, `docs/FR_COVERAGE.md`, `docs/DEVIATIONS.md` rows 13 and 16 as proposals pending approval, fresh-clone run (above), held-out check (below).
+## Held-out check (weights tuned on seed 42)
+Method: `tests/acceptance/test_heldout.py` builds a new dataset and models per case, replays scenarios 1 and 2 one complaint at a time, and checks that all five S1 and all four S2 complaints sit in their incidents, C-S1-4 stays pending, the incidents share no member, and no negative control (C-S1-NC1, C-S1-NC2, C-S2-N) is in either scenario incident. Config is untouched.
+| Case | Result |
+|---|---|
+| seeds 3, 7, 11; perturbed replay on seed 7 | pass |
+| seeds 1, 2, 2024 | **fail**: C-S1-NC1 joins the scenario-1 incident |
+| perturbed replay (typos, "FWD: RE:", times shifted up to 2 h, reformatted batch codes) on seeds 99 and 5 | **fail**: same cause |
+Recall held in every case (all nine scenario complaints grouped). The failure is precision. Cause, from the stored explanation (seed 2024): C-S1-NC1 (product Z, different batch) shares a background material lot (L-2702) and its supplier with C-S1-1 by chance. Score 0.590 = lot 0.300 + supplier 0.080 + time 0.095 + same category 0.100 + text 0.015; text cosine 0.06. Seed 42 does not produce that overlap, which is why the scenarios passed. The five failing cases are `xfail(strict=True)`, so a fix turns them into errors until the marks are removed.
+A quick experiment capping identifier-only scores when text cosine < 0.15 broke all ten runs including seed 42 (scenario 1 complaints are worded differently on purpose), so text support is not a usable gate. No change was made to weights or thresholds; the options are in the message sent with this round.
 
-SQL-source import (FR-001), related-file import with unresolved-link records (FR-003; the G1 loader loads reference data), taxonomy management (FR-015), merge/split/remove of incident members (FR-022/023), nightly reconciliation (FR-026), recurrence detection (FR-027),
+## Not built (see `docs/FR_COVERAGE.md` and `docs/DEVIATIONS.md` row 13)
+
+Taxonomy management (FR-015), nightly reconciliation (FR-026),
 containment recommendation (FR-036, G3), widening the serial range from the torque log (AT-S2-02 widening part), alerts and the API. Nothing in the M3/M4 results above depends on them.
