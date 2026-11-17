@@ -17,7 +17,21 @@ Not run in G5: `npm run build`, `npm test`, `make accept` as a separate command 
 - `docs/DEVIATIONS.md`: G5 section lists seven features not built or reduced (G5-1 to G5-7) and eight places where the priority order overrode a TRD pick (P1 to P8).
 - `README.md`: status, run, test, M8 and layout sections updated. Every make target named there exists in the Makefile.
 ## Findings for the owner
-- **FR-074 (Must) is deferred**: no product, line or supplier risk ranking. This is the largest gap against the TRD.
+- **FR-074 (Must) is Partial** after the review fix: ranking exists in the API only.
 - FR-025 (rate anomaly) and FR-026 (nightly reconciliation) are not built, so no signal exists for a rising complaint rate.
 - The checklist and prediction have API and CLI only, no UI page.
 - G4 findings still open: background noise incidents can outrank scenario 1 in the command centre, and replayed complaints show breached SLA clocks (see `VERIFICATION_G4.md`).
+
+## Review-fix run (after g5-verdict CHANGES_REQUESTED)
+Environment as above. Commands run from the repo root unless noted.
+| # | Command | Result |
+|---|---|---|
+| 5 | `cd backend && env -u ZT_DATA_DIR .venv/bin/pytest -m "slow or not slow" -rs` | **362 passed, 0 skipped, 1 warning, 217 s.** Six more than run 3: 2 chronic-checklist tests (`unit/test_checklist.py`), 2 ranking tests (`unit/test_ranking.py`), `acceptance/test_at_s2_06.py`, and a risk-ranking route test in `integration/test_api_security.py`. |
+| 6 | `make lint` | `All checks passed!` (after ruff fixed 3 import-order items in the new tests). |
+| 7 | `env -u ZT_DATA_DIR backend/.venv/bin/zerotrace-cli eval-predictive --report docs/reviews/predictive_report.md` | Ran on `data/zerotrace.db`; wrote the report. "better than baseline": Brier 0.1521 vs 0.2940, gain 0.4825, calibration slope 1.185. Same numbers as run 4. Synthetic data only. |
+| 8 | `cd frontend && npm run build` | Built in 1.26 s. One chunk-size warning (641 kB). `npm test` and `make accept` as separate commands were not run; the accept tests are inside run 5. |
+Findings addressed:
+- FR-074: minimal ranking built (`analytics/ranking.py`, `GET /analytics/risk-ranking`). Status is Partial: API only, no UI panel, not run against the 24,000-complaint database (unit fixtures and the route test only).
+- AT-S2-06: `acceptance/test_at_s2_06.py` replays scenarios 1 and 2, moves the scenario 2 incident through triage, investigation, plan, log-window evidence, cause proposal and QM verification, CAPA approval, action verification and effectiveness sign-off, waives open resolutions, closes it, then generates the L3 checklist. It calls module functions, because verify-actions and effectiveness sign-off have no HTTP route. The evidence weight is set to "high" by the test, standing in for a person's judgement.
+- Chronic-problem checklist items: two unit tests with a chronic product on a line.
+- FR-025 and FR-026 remain not built. Owner acceptance has not been given; it is asked for separately.

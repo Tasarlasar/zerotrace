@@ -61,7 +61,8 @@ A QM or QI generates a draft checklist for a line, the QM publishes it, and a PS
 `POST /api/v1/checklists/items/{item_id}/done {"note": "..."}`, `GET /api/v1/checklists`.
 There is no UI page for them. The monthly risk estimate is `GET /api/v1/analytics/predictions`, or
 `zerotrace-cli eval-predictive [--report file.md]` for the metrics against the seasonal-naive baseline.
-The result says "not better than baseline" and returns baseline numbers only when it does not beat it.
+`GET /api/v1/analytics/risk-ranking` ranks products, lines and suppliers by a visible weighted sum of counts (no UI panel).
+The prediction result says "not better than baseline" and returns baseline numbers only when it does not beat it.
 
 ## Docker (optional, not verified)
 
@@ -84,7 +85,7 @@ backend/src/zerotrace/   models.py db.py audit.py auth.py rbac.py config.py erro
                          investigation/ plan, hypotheses, capa, state, tasks, learning
                          resolution/ policy, remedies, drafts, sla, safety
                          risk/       scoring
-                         analytics/  pareto, kpis, checklist, predictive
+                         analytics/  pareto, kpis, ranking, checklist, predictive
                          api/        FastAPI app, routers/
                          trace/      genealogy, batch_candidates, serials, scope, exports
                          synth/      generator, scenarios, loader, textgen

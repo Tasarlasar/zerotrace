@@ -90,3 +90,9 @@ def test_checklist_and_prediction_routes_enforce_roles(client):
     p = client.get("/api/v1/analytics/predictions", headers=hdr(client, "EXEC"))
     assert p.status_code == 200 and p.json()["label"] in (
         "better than baseline", "not better than baseline", "not enough history to model")
+def test_risk_ranking_route_is_readable_by_exec_and_shows_its_rule(client):
+    r = client.get("/api/v1/analytics/risk-ranking", headers=hdr(client, "EXEC"))
+    assert r.status_code == 200
+    j = r.json()
+    assert set(j) >= {"weights", "rule", "products", "lines", "suppliers"} and j["products"]
+    assert client.get("/api/v1/analytics/risk-ranking").status_code in (401, 403)

@@ -9,6 +9,9 @@ from zerotrace.errors import Conflict, PermissionDenied, ValidationFailed
 from zerotrace.models import (
     Batch,
     Capa,
+    CheckTemplate,
+    Complaint,
+    ComplaintLabel,
     Evidence,
     EvidenceLink,
     Hypothesis,
@@ -99,3 +102,36 @@ def test_regenerating_a_draft_replaces_it_and_unknown_line_is_refused(s):
         cl.generate(s, "NOPE", "qi.rao", "QI")
     with pytest.raises(PermissionDenied):
         cl.generate(s, "L3", "ps.kumar", "PS")
+
+
+def _chronic_z(s, n=3):
+    """n packaging complaints on product Z over distinct batches in the last year, plus a library check."""
+    z = s.query(Product).one()
+    s.add(CheckTemplate(code="PKG-01", domain="packaging", title="Check seal integrity", status="approved",
+                        symptoms={"packaging": 0.9}))
+    for i in range(n):
+        c = Complaint(source_id=f"ch{i}", received_at=datetime(2025, 5, 1 + i), raw_text="x", product_id=z.id,
+                      reported_batch_text=f"B{i + 1}")
+        s.add(c)
+        s.flush()
+        s.add(ComplaintLabel(complaint_id=c.id, taxonomy_version="v1", label="packaging", is_primary=True,
+                             source="human", confidence=1.0))
+    s.flush()
+
+
+def test_chronic_product_on_the_line_gives_a_chronic_item_ranked_below_a_verified_cause(s):
+    _chronic_z(s)
+    v = cl.view(s, cl.generate(s, "L3", "qi.rao", "QI", "2025-06"))
+    assert [i["basis"] for i in v["items"]] == ["verified", "chronic"]
+    chronic_item = v["items"][1]
+    assert chronic_item["check_code"] == "PKG-01" and chronic_item["source_incident_id"] is None
+    assert "product Z has 3 packaging complaints" in chronic_item["text"]
+    assert chronic_item["ranking"]["score"] == 3 and chronic_item["ranking"]["verified_cause"] is False
+    assert v["items"][0]["ranking"]["score"] > chronic_item["ranking"]["score"]
+
+
+def test_chronic_item_needs_the_product_on_the_line_and_enough_complaints(s):
+    _chronic_z(s, n=2)
+    assert cl.view(s, cl.generate(s, "L1", "qi.rao", "QI", "2025-06"))["items"] == []   # Z not made on L1
+    v = cl.view(s, cl.generate(s, "L3", "qi.rao", "QI", "2025-06"))
+    assert [i["basis"] for i in v["items"]] == ["verified"]                              # only 2 complaints left

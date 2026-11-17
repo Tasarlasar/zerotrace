@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from zerotrace import rbac
 from zerotrace.analytics import kpis as kpi_mod
 from zerotrace.analytics import pareto as pareto_mod
+from zerotrace.analytics import ranking as ranking_mod
 from zerotrace.api.deps import read
 from zerotrace.errors import ValidationFailed
 from zerotrace.rbac import require
@@ -47,6 +48,10 @@ def chronic(request: Request, user: dict = require("dashboard.read")):
         return pareto_mod.chronic(s)
 
 
+@router.get("/analytics/risk-ranking")
+def risk_ranking(request: Request, limit: int = 10, user: dict = require("dashboard.read")):
+    with read(request) as s:
+        return ranking_mod.risk_ranking(s, limit=max(1, min(limit, 100)))
 @router.get("/kpis")
 def kpis(request: Request, months: int = 12, user: dict = require("dashboard.read")):
     with read(request) as s:
