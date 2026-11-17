@@ -25,8 +25,8 @@ A claim in the Notes column about a target (for example a latency) is made only 
 | FR-022 | M | Implemented | correlation/incidents.py | unit/test_incidents.py | Attach, create or watch by configured thresholds (config/correlation.yaml). |
 | FR-023 | M | Implemented | correlation/curation.py, incidents router merge/split/remove-member | integration/test_curation.py | Endpoints exist, no UI (DEVIATIONS G4-2). |
 | FR-024 | M | Implemented | correlation/novelty.py | unit/test_novelty.py, acceptance/test_at_s1.py (AT-S1-01) | Flag with nearest neighbours and distances. |
-| FR-025 | S | Deferred | - | - | Rate-anomaly (CUSUM) not built. Trend term T in the risk score stays 0 with a visible note (DEVIATIONS 25). |
-| FR-026 | S | Deferred | - | - | Nightly reconciliation not built; no job scheduler (DEVIATIONS G4-6). |
+| FR-025 | S | Deferred | - | - | Rate-anomaly (CUSUM) not built. Deferred by build orchestrator to protect validated incident ranking; pending owner confirmation (the owner has not been asked). Nothing flags a rising complaint rate. Trend term T in the risk score stays 0 with a visible note (DEVIATIONS 25). |
+| FR-026 | S | Deferred | - | - | Nightly reconciliation not built; Deferred by build orchestrator to protect validated incident ranking; pending owner confirmation (the owner has not been asked). no job scheduler (DEVIATIONS G4-6). |
 | FR-027 | M | Implemented | correlation/recurrence.py | integration/test_curation.py | Flag and CAPA link; never reopens an incident. |
 | FR-030 | M | Implemented | trace/genealogy.py | unit/test_trace.py | Plain joins instead of recursive CTEs (DEVIATIONS 8). |
 | FR-031 | M | Implemented | trace/genealogy.py, trace/scope.py | unit/test_trace.py, acceptance/test_at_s1.py (AT-S1-05) | Forward trace from lot returns all four scenario batches. |

@@ -34,4 +34,6 @@ Findings addressed:
 - FR-074: minimal ranking built (`analytics/ranking.py`, `GET /analytics/risk-ranking`). Status is Partial: API only, no UI panel, not run against the 24,000-complaint database (unit fixtures and the route test only).
 - AT-S2-06: `acceptance/test_at_s2_06.py` replays scenarios 1 and 2, moves the scenario 2 incident through triage, investigation, plan, log-window evidence, cause proposal and QM verification, CAPA approval, action verification and effectiveness sign-off, waives open resolutions, closes it, then generates the L3 checklist. It calls module functions, because verify-actions and effectiveness sign-off have no HTTP route. The evidence weight is set to "high" by the test, standing in for a person's judgement.
 - Chronic-problem checklist items: two unit tests with a chronic product on a line.
-- FR-025 and FR-026 remain not built. Owner acceptance has not been given; it is asked for separately.
+- FR-025 and FR-026 remain not built. Recorded as deferred by the build orchestrator, pending owner confirmation; the owner has not been asked.
+
+Final re-run after the FR-025/FR-026 documentation change: full suite 362 passed (220 s), `make lint` clean, `npm run build` built in 1.24 s. No code changed in this step.

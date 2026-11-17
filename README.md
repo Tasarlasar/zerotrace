@@ -64,6 +64,11 @@ There is no UI page for them. The monthly risk estimate is `GET /api/v1/analytic
 `GET /api/v1/analytics/risk-ranking` ranks products, lines and suppliers by a visible weighted sum of counts (no UI panel).
 The prediction result says "not better than baseline" and returns baseline numbers only when it does not beat it.
 
+## Known gaps
+- No rate-anomaly alert (FR-025) and no nightly reconciliation (FR-026). The risk trend term T stays 0, and nothing flags a rising complaint rate. Deferred by the build orchestrator to protect the validated incident ranking; pending owner confirmation.
+- Risk ranking (FR-074), checklists and predictions have API and CLI only, no UI page.
+- Full list: `docs/FR_COVERAGE.md` and `docs/DEVIATIONS.md`.
+
 ## Docker (optional, not verified)
 
 The TRD selects Docker Compose for deployment (D16). `docker-compose.yml` generates and seeds the same
