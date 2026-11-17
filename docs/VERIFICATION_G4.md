@@ -44,5 +44,17 @@ Concurrency under load, Postgres, a real LLM, tier 2/3 approval (no such roles),
 |---|---|---|
 | 8 | `cd backend && env -u ZT_DATA_DIR .venv/bin/pytest -m slow tests/integration/test_api_latency.py -s` (new) on `data/zerotrace.db` (23,952 complaints), 20 calls per path | Passed. p95: incidents list 11 ms, incident detail 4 ms, review queue 18 ms (limit 500 ms); Pareto 174 ms, trends 99 ms, chronic 71 ms, KPIs 183 ms (limit 3 s). Raw output in `docs/latency_output.txt`. Measured with the in-process TestClient, so it excludes network and browser rendering. |
 | 9 | `pytest tests/acceptance/test_demo_script.py` (new, plan 4.4) | Passed. Runs TRD 14.4 steps 1 to 6 through the API. Step 6's checklist generator is G5 and is not exercised (marker in the docstring). |
-Full suite after these changes: 333 passed, 12 deselected (slow); ruff clean.
-Open findings awaiting a product decision: demo ranking (noise incident above scenario 1), SLA clocks on 2025 replay dates, risk-config/policy versioned edit endpoints.
+## Review round 2 (decisions on findings 3, 4, 5)
+**Finding 3, demo ranking: diagnosed, a real defect, fixed.** The Critical 75.8 background incident came from complaint C-S1-BG-28, "Lid will not close because the rim is deformed". `safety_hits` matched keywords as plain substrings, and the keyword `ill ` matched inside "will ". The complaint was flagged safety-related, which sets S = 1.0 and forces the band to Critical (TRD 10.1 override). The defect also inflated safety flags on the history: 1,414 of 23,952 complaints before, 331 after. Fix: `nlp/rules.py` now requires a keyword to start at a word start, and a keyword written with a trailing space must also end a word (new unit test). No thresholds, weights or risk code were changed, and nothing was tuned to seed 42. Safety stays biased to false positives (stems like `injur` still match).
+After rebuilding (`make prepare`, `demo_replay.py --scenario all`): scenario 1 is row 1 in the command centre by Risk + 10 x U (67.35 + 1.10 = 68.45, High, novel). The next incident is 67.69 + 0.20. The margin is small, so the demo path is still: open the 5-complaint incident marked `novel`. Other background incidents still score High (55 to 68) because most have severity 0.65 to 0.85, recurrence near 1.0 on the large history, and link strength near 0.7; that is the TRD formula working on a dense synthetic history, not a defect.
+| # | Command | Result |
+|---|---|---|
+| 10 | `make prepare`, `scripts/demo_replay.py --scenario all`, `scripts/verify_live.py` | All 19 live checks passed again (`docs/verify_live_output.txt`). |
+| 11 | `cd backend && pytest` | 334 passed, 12 deselected (slow). |
+| 12 | `pytest -m slow tests/acceptance/test_heldout.py` (multi-seed held-out check) | 9 passed, recall unchanged. |
+| 13 | `pytest -m slow tests/integration/test_api_latency.py -s` | 2 passed; list/detail p95 4 to 19 ms, dashboard endpoints p95 74 to 185 ms (`docs/latency_output.txt`). |
+| 14 | `ruff check backend`, `cd frontend && npm run build && npm test` | Clean; build OK; 5 vitest tests passed. |
+| 15 | `node frontend/scripts/screenshots.mjs ../docs/screenshots` | Six PNGs regenerated. I opened 01: scenario-1 incident is row 1, no Critical background incident. |
+**Finding 4, SLA clocks: documented only.** Seed and scenario dates stay in 2025. SLA clocks and K7 to K10 read "breached" for replayed complaints because the clock uses today's date. This is a demo-data artifact, not a defect in the SLA logic.
+**Finding 5, FR-103 edit endpoints: documented only.** Risk-config and policy remain read-only (DEVIATIONS G4-3). G5 takes them up only after FR coverage work.
+Older text above that mentions the Critical 75.8 background incident (Findings that need a decision) is superseded by this section.

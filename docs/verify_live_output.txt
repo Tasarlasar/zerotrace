@@ -1,5 +1,5 @@
 [PASS] S1 a single candidate incident links C-S1-1..5
-        incident 23057b75 members: {'C-S1-1': 'member', 'C-S1-2': 'member', 'C-S1-3': 'member', 'C-S1-4': 'pending_batch', 'C-S1-5': 'member'}
+        incident 2a884d13 members: {'C-S1-1': 'member', 'C-S1-2': 'member', 'C-S1-3': 'member', 'C-S1-4': 'pending_batch', 'C-S1-5': 'member'}
 [PASS] S1 negative controls are not members
         NC1 membership: watch
 [PASS] S1 link explanation cites lot L-7701 and supplier S-07 with weights
@@ -19,9 +19,9 @@
 [PASS] S1 containment is a pending QM decision; QI refused
         hold list ['B401', 'B402', 'B205', 'B206'], QI decision=403
 [PASS] Alerts raised for new incidents and batch confirmation
-        alert kinds seen by QM: ['batch_confirmation_needed', 'incident_candidate', 'safety_escalation']
+        alert kinds seen by QM: ['batch_confirmation_needed', 'incident_candidate']
 [PASS] S2 a separate incident groups C-S2-1..4; negative control only a watch link
-        incident 3a1c70e3 members {'C-S2-1': 'member', 'C-S2-2': 'member', 'C-S2-3': 'member', 'C-S2-4': 'member'}
+        incident 2c78c096 members {'C-S2-1': 'member', 'C-S2-2': 'member', 'C-S2-3': 'member', 'C-S2-4': 'member'}
 [PASS] S2 one batch, one run; suspect serial range potential, rest unverified
         batch B310, run R-L3-1207, ranges [(4000, 4411, 'unverified'), (4412, 4701, 'potential'), (4702, 4999, 'unverified')]
 [PASS] S2 check engine leads with process checks
@@ -33,6 +33,6 @@
 [PASS] S2 proactive outreach drafts for 12 customers in range, none sent
         12 proactive remedies, drafts unsent
 [PASS] Audit hash chain verifies
-        health: {'status': 'ok', 'models_loaded': True, 'audit_chain_ok': True, 'time': '2026-11-17T23:27:55.685685'}
+        health: {'status': 'ok', 'models_loaded': True, 'audit_chain_ok': True, 'time': '2026-11-17T23:55:48.001387'}
 
 all checks passed

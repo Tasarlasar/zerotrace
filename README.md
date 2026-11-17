@@ -117,3 +117,5 @@ A batch is never chosen for a complaint: `trace/batch_candidates.confirm_batch_l
 
 ## Run the API and UI (M7)
 `make prepare` (data, models, users), `make demo` (starts API :8000 and UI :5173 in the background and replays both scenarios), `make verify-live`, `make screenshots`, `make stop`. Log in as `qm`, `qi`, `ps`, `csa`, `exec` or `da` with password `ChangeMe-demo1` (demo only). See `docs/VERIFICATION_G4.md`.
+
+**Demo notes.** Open the incident marked `novel` with 5 complaints (row 1 after `make demo`). SLA clocks and KPIs K7 to K10 read "breached" for replayed complaints because their 2025 dates are older than today; this is a demo-data artifact. Risk-config and policy editing is read-only in this release (DEVIATIONS G4-3).
