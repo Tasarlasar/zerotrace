@@ -206,12 +206,16 @@ def process_complaint(session: Session, complaint_id: str, m: Models, builder: P
                 bc.store_candidates(session, c, cands)
                 builder.invalidate(c.id)
                 out = _rescore_pending(session, c, builder, m, out, actor)
+    from zerotrace.correlation.recurrence import detect_recurrence
+    recurrence = [{"incident_id": f.incident_id, "capa_id": f.capa_id, "score": f.score,
+                   "summary": f.explanation["summary"]}
+                  for f in detect_recurrence(session, c, builder, m.cfg, actor)]
     scope = None
     if out.incident_id:
         scope = build_scope(session, out.incident_id)
     return {"complaint_id": c.id, "source_id": c.source_id, "outcome": out, "novel": c.novelty_flag,
             "needs_review": c.needs_review, "review_reason": c.review_reason,
-            "reported_batch_note": gap_note, "scope": scope}
+            "reported_batch_note": gap_note, "scope": scope, "recurrence": recurrence}
 
 
 def _rescore_pending(session: Session, c: Complaint, builder: ProfileBuilder, m: Models, out: Outcome,

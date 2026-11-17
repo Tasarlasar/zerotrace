@@ -373,6 +373,48 @@ class IncidentComplaint(Prov, Base):
     added_by: Mapped[str | None] = mapped_column(String(64))
 
 
+class IncidentExclusion(Prov, Base):
+    """A human split/remove decision (FR-023): the pair must not be re-grouped unless the
+    pair later shows evidence that was not in `signature` (a new evidence trigger)."""
+    __tablename__ = "incident_exclusion"
+    __table_args__ = (UniqueConstraint("complaint_a_id", "complaint_b_id"),)
+    complaint_a_id: Mapped[str] = fk("complaint")
+    complaint_b_id: Mapped[str] = fk("complaint")
+    incident_id: Mapped[str | None] = fk("incident", nullable=True)
+    action: Mapped[str] = mapped_column(String(16))          # split | remove
+    reason: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[str] = mapped_column(String(64))
+    signature: Mapped[list] = mapped_column(JSON)            # evidence present at decision time
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class RecurrenceFlag(Prov, Base):
+    """'Possible recurrence' against a closed incident (FR-027). A flag is a hypothesis for a
+    human to review; it never reopens an incident or changes a status."""
+    __tablename__ = "recurrence_flag"
+    __table_args__ = (UniqueConstraint("complaint_id", "incident_id"),)
+    complaint_id: Mapped[str] = fk("complaint")
+    incident_id: Mapped[str] = fk("incident")
+    capa_id: Mapped[str | None] = fk("capa", nullable=True)
+    score: Mapped[float] = mapped_column(Float)
+    explanation: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="possible")  # possible|confirmed|dismissed
+    reviewed_by: Mapped[str | None] = mapped_column(String(64))
+
+
+class UnresolvedLink(Prov, Base):
+    """A related-file row whose foreign reference did not resolve (FR-003). The row is held
+    with its full content and loaded when the referenced record arrives; it is never dropped."""
+    __tablename__ = "unresolved_link"
+    kind: Mapped[str] = mapped_column(String(24))            # batch | material_lot | quality_test ...
+    row_number: Mapped[int | None] = mapped_column(Integer)
+    missing_field: Mapped[str] = mapped_column(String(32))
+    ref_value: Mapped[str | None] = mapped_column(String(128))
+    raw_row: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(12), default="unresolved")  # unresolved|resolved
+    resolved_entity_id: Mapped[str | None] = mapped_column(String(36))
+
+
 class IncidentScope(Prov, Base):
     __tablename__ = "incident_scope"
     __table_args__ = (

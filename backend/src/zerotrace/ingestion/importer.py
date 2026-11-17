@@ -206,16 +206,27 @@ def import_complaints(session: Session, path: Path, profile: dict, *, actor: str
     """Import one file. Each chunk commits on its own; a failing chunk rolls back, the job is
     marked failed and earlier chunks stay loaded. Required mapped columns missing from the file
     block the import before anything is written."""
-    import time
-    t0 = time.time()
-    profile = mp.validate_mapping(profile)
     path = Path(path)
     rows = _iter_rows(path)
     _, headers = next(rows)
+    return _import(session, rows, headers, profile, {"file": str(path)}, actor, chunk, now)
+def import_complaints_sql(session: Session, url: str, query: str, profile: dict, *,
+                          actor: str = "system", chunk: int = 2000,
+                          now: datetime | None = None) -> ImportReport:
+    """Import complaints from a SQL source (FR-001). The query is read-only and column aliases
+    are mapped through the same profile as a CSV header. The password is never stored."""
+    from zerotrace.ingestion.sql_source import open_rows
+    headers, rows, shown = open_rows(url, query)
+    return _import(session, rows, headers, profile, {"sql_url": shown, "query": query}, actor, chunk, now)
+def _import(session: Session, rows, headers: list[str], profile: dict, source_params: dict,
+            actor: str, chunk: int, now: datetime | None) -> ImportReport:
+    import time
+    t0 = time.time()
+    profile = mp.validate_mapping(profile)
     mp.check_headers(profile, headers)
     unknown = [c for c in profile["columns"].values() if c and c not in headers]
     job = ImportJob(kind="complaints", source_system=profile["source_system"], status="running",
-                    params={"file": str(path), "profile": profile})
+                    params={**source_params, "profile": profile})
     session.add(job)
     session.commit()
     rep = ImportReport(job.id)

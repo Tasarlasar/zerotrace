@@ -22,6 +22,7 @@ from zerotrace.correlation.scorer import Profile, ProfileBuilder, score_pair
 from zerotrace.models import Complaint, ComplaintLink, Incident, IncidentComplaint
 
 OPEN_STATES = ("candidate", "open", "investigating")
+HISTORY = ("removed", "split_out", "merged_out")   # rows kept after human curation (FR-023)
 
 
 @dataclass
@@ -79,6 +80,8 @@ def _set_membership(session: Session, incident_id: str, complaint_id: str, membe
                                 membership=membership, link_score=score,
                                 explanation=explanation, added_by=actor)
         session.add(row)
+    elif row.membership in HISTORY and membership == "watch":
+        pass                                       # a watch link never overwrites curated history
     else:
         row.membership, row.link_score, row.explanation = membership, score, explanation
     return row
@@ -97,6 +100,9 @@ def correlate_complaint(session: Session, c: Complaint, builder: ProfileBuilder,
         kind = _persist_link(session, c, o, res, cfg)
         if kind:
             results[o.id] = res
+    from zerotrace.correlation.curation import blocked_others
+    for other_id in blocked_others(session, c.id, results):   # human split/remove decisions (FR-023)
+        results.pop(other_id, None)
     out = Outcome(c.id, "none", links=[
         {"with": r["complaint_b"] if r["complaint_a"] == c.source_id else r["complaint_a"],
          "score": r["score"], "summary": r["summary"]} for r in results.values()])

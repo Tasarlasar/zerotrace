@@ -3,7 +3,7 @@ PY ?= /opt/homebrew/bin/python3.12
 VENV = backend/.venv
 BIN = $(VENV)/bin
 
-.PHONY: setup test lint seed generate api web accept clean-data
+.PHONY: heldout setup test lint seed generate api web accept clean-data
 
 setup:
 	test -d $(VENV) || $(PY) -m venv $(VENV)
@@ -13,6 +13,8 @@ setup:
 test:
 	cd backend && .venv/bin/pytest
 
+heldout:
+	cd backend && .venv/bin/pytest -m slow tests/acceptance/test_heldout.py -v
 lint:
 	$(BIN)/ruff check backend
 

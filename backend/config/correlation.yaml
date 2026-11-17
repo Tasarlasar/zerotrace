@@ -36,3 +36,7 @@ novelty:
   percentile: 99
   min_words: 3
   baseline_lag_days: 30
+# recurrence against closed incidents (FR-027). Set before evaluation, not fitted to scenarios.
+# Time proximity is near zero for old incidents, so the bar is below incident_threshold.
+recurrence:
+  threshold: 0.45

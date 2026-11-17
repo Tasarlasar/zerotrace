@@ -77,6 +77,9 @@ def cmd_import(args: argparse.Namespace) -> int:
 
     from zerotrace.ingestion import mapping
     from zerotrace.ingestion.importer import import_complaints
+    if not args.file and not (args.sql_url and args.query):
+        print("give --file, or --sql-url together with --query")
+        return 2
     engine = make_engine(args.db)
     init_db(engine)
     with Session(engine) as s:
@@ -88,13 +91,32 @@ def cmd_import(args: argparse.Namespace) -> int:
             mapping.save_profile(s, "synthetic", SYNTHETIC_PROFILE)
             s.commit()
         profile = mapping.load_profile(s, args.profile)
-        rep = import_complaints(s, Path(args.file), profile, actor="cli")
+        if args.sql_url:
+            from zerotrace.ingestion.importer import import_complaints_sql
+            rep = import_complaints_sql(s, args.sql_url, args.query, profile, actor="cli")
+        else:
+            rep = import_complaints(s, Path(args.file), profile, actor="cli")
     print(f"read={rep.read} loaded={rep.loaded} updated={rep.updated} unchanged={rep.unchanged} "
           f"rejected={rep.rejected} reconciles={rep.reconciles} seconds={rep.seconds}")
     print(f"dq_mean={rep.dq_mean} batch_completeness={rep.batch_completeness} job={rep.job_id}")
     return 0 if rep.reconciles else 1
 
 
+def cmd_import_related(args: argparse.Namespace) -> int:
+    from zerotrace.ingestion.related import import_related, resolve_pending
+    engine = make_engine(args.db)
+    init_db(engine)
+    with Session(engine) as s:
+        if args.resolve:
+            print(resolve_pending(s, actor="cli"))
+            return 0
+        if not args.kind or not args.file:
+            print("give --kind and --file, or --resolve")
+            return 2
+        rep = import_related(s, args.kind, Path(args.file), actor="cli")
+    print(f"kind={rep.kind} read={rep.read} loaded={rep.loaded} unchanged={rep.unchanged} held={rep.held} "
+          f"rejected={rep.rejected} loaded_with_unresolved={rep.loaded_with_unresolved} reconciles={rep.reconciles}")
+    return 0 if rep.reconciles else 1
 def cmd_train_models(args: argparse.Namespace) -> int:
     from zerotrace.nlp import classifier as clf_mod
     from zerotrace.nlp.pipeline import build_models, classify_all
@@ -199,10 +221,19 @@ def main(argv: list[str] | None = None) -> int:
                    help="load reference data only (complaints come from `import`)")
     s.set_defaults(fn=cmd_seed)
     im = sub.add_parser("import", help="import complaints from CSV/XLSX through a mapping profile")
-    im.add_argument("--file", required=True)
+    im.add_argument("--file", default=None, help="CSV/XLSX file (or use --sql-url and --query)")
+    im.add_argument("--sql-url", default=None, help="SQLAlchemy URL of a SQL source")
+    im.add_argument("--query", default=None, help="read-only SELECT whose columns the profile maps")
     im.add_argument("--profile", default="synthetic")
     im.add_argument("--mapping", default=None, help="JSON mapping to save under --profile")
     im.set_defaults(fn=cmd_import)
+    ir = sub.add_parser("import-related", help="import lots, runs, batches, deliveries, tests or "
+                                               "corrective actions; unresolved references are kept")
+    ir.add_argument("--kind", choices=["material_lot", "production_run", "batch", "delivery",
+                                       "delivery_line", "quality_test", "corrective_action"])
+    ir.add_argument("--file")
+    ir.add_argument("--resolve", action="store_true", help="retry all unresolved links instead")
+    ir.set_defaults(fn=cmd_import_related)
     tm = sub.add_parser("train-models", aliases=["train-classifier"],
                         help="fit embeddings, novelty and classifier; print per-class metrics")
     tm.add_argument("--embedding", default=None, help="tfidf (default) or bge (falls back offline)")
