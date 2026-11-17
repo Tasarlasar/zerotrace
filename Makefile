@@ -11,7 +11,7 @@ setup:
 	$(BIN)/pip install -q -e backend
 
 test:
-	cd backend && .venv/bin/pytest -q
+	cd backend && .venv/bin/pytest
 
 lint:
 	$(BIN)/ruff check backend
@@ -29,7 +29,7 @@ web:
 	cd frontend && npm run dev
 
 accept:
-	cd backend && .venv/bin/pytest -q tests/acceptance
+	cd backend && .venv/bin/pytest tests/acceptance
 
 clean-data:
 	rm -rf data/synthetic data/zerotrace.db*

@@ -93,3 +93,42 @@ categories:
     - Not sure what this is
     - Odd behaviour after use
     severity_class: functional_minor
+
+# Historical (legacy) free-text labels mapped to taxonomy v1 categories; used as training labels.
+legacy_labels:
+  product_quality_deviation:
+  - Quality deviation
+  - QUALITY - SPEC
+  - out of spec
+  physical_defect:
+  - Physical defect
+  - Defect - physical
+  - damaged product
+  packaging:
+  - Packaging
+  - Pack damage
+  - pkg issue
+  contamination:
+  - Contamination
+  - Foreign matter
+  - FM
+  infestation:
+  - Infestation
+  - Insects
+  - pest
+  sensory:
+  - Sensory
+  - Taste/smell
+  - organoleptic
+  weight_quantity:
+  - Weight/quantity
+  - Short weight
+  - qty issue
+  process_related:
+  - Process
+  - Process defect
+  - production issue
+  customer_specific:
+  - Customer specific
+  - Cust spec
+  - special requirement

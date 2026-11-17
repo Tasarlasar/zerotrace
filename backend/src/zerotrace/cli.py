@@ -46,7 +46,8 @@ def cmd_seed(args: argparse.Namespace) -> int:
 
     engine = make_engine(args.db)
     directory = Path(args.dir) if args.dir else config.SYNTH_DIR
-    result = seed(engine, args.scenario, reset=args.reset, directory=directory)
+    result = seed(engine, args.scenario, reset=args.reset, directory=directory,
+                  with_complaints=not args.no_complaints)
     with session_scope(engine) as s:
         for name in config.CONFIG_NAMES:
             config.register_config(s, name, reason="seed")
@@ -60,6 +61,96 @@ def cmd_seed(args: argparse.Namespace) -> int:
         print(f"  {name:20s} {n:>8d}")
     for p in result["replay_files"] + result["expected_files"]:
         print(f"file: {p}")
+    return 0
+
+
+SYNTHETIC_PROFILE = {
+    "source_system": "synthetic-csv", "date_order": "iso",
+    "columns": {"source_id": "source_id", "received_at": "received_at", "customer_ref": "customer_ref",
+                "product_ref": "product_ref", "batch_text": "batch_text", "serial_text": "serial_text",
+                "channel": "channel", "severity_reported": "severity_reported",
+                "description": "description", "legacy_label": "category_label"}}
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    import json
+
+    from zerotrace.ingestion import mapping
+    from zerotrace.ingestion.importer import import_complaints
+    engine = make_engine(args.db)
+    init_db(engine)
+    with Session(engine) as s:
+        if args.mapping:
+            profile = json.loads(Path(args.mapping).read_text())
+            mapping.save_profile(s, args.profile, profile)
+            s.commit()
+        elif args.profile == "synthetic":
+            mapping.save_profile(s, "synthetic", SYNTHETIC_PROFILE)
+            s.commit()
+        profile = mapping.load_profile(s, args.profile)
+        rep = import_complaints(s, Path(args.file), profile, actor="cli")
+    print(f"read={rep.read} loaded={rep.loaded} updated={rep.updated} unchanged={rep.unchanged} "
+          f"rejected={rep.rejected} reconciles={rep.reconciles} seconds={rep.seconds}")
+    print(f"dq_mean={rep.dq_mean} batch_completeness={rep.batch_completeness} job={rep.job_id}")
+    return 0 if rep.reconciles else 1
+
+
+def cmd_train_models(args: argparse.Namespace) -> int:
+    from zerotrace.nlp import classifier as clf_mod
+    from zerotrace.nlp.pipeline import build_models, classify_all
+    engine = make_engine(args.db)
+    with Session(engine) as s:
+        m, report = build_models(s, prefer=args.embedding)
+        n = classify_all(s, m)
+        s.commit()
+        print(f"embedding {m.provider.version} (fallback: {m.provider.fallback_reason}); "
+              f"novelty threshold {m.novelty.threshold:.4f} (p{m.novelty.percentile}, n={m.novelty.n_reference})")
+        print(f"classified {n} historical complaints")
+    for key in ("validation", "test_vs_training_labels", "test_vs_ground_truth"):
+        if key in report:
+            print(f"{key}: macro-F1 {report[key]['macro_f1']:.4f} accuracy {report[key]['accuracy']:.4f} "
+                  f"n={report[key]['n']}")
+            for c, v in report[key]["per_class"].items():
+                print(f"   {c:28s} P={v['precision']:.3f} R={v['recall']:.3f} F1={v['f1']:.3f} support={v['support']}")
+    out = Path(args.report) if args.report else config.ROOT / "docs" / "reviews" / "classifier_report.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(clf_mod.report_markdown(report, m.classifier))
+    print(f"report: {out}")
+    return 0
+
+
+def cmd_replay(args: argparse.Namespace) -> int:
+    import json
+    import time
+
+    import numpy as np
+
+    from zerotrace.correlation.incidents import incident_members, incident_score
+    from zerotrace.models import Complaint, Incident
+    from zerotrace.nlp.pipeline import ingest_and_process, load_models
+    engine = make_engine(args.db)
+    secs: list[float] = []
+    with Session(engine) as s:
+        m = load_models(s)
+        for tag in ("s1", "s2") if args.scenario == "all" else (args.scenario,):
+            rows = json.loads((config.SYNTH_DIR / f"{tag}_replay.json").read_text())
+            for r in sorted(rows, key=lambda r: r["received_at"]):
+                t0 = time.perf_counter()
+                out = ingest_and_process(s, r, m, source_system=f"replay-{tag}")
+                secs.append(time.perf_counter() - t0)
+                o = out.get("outcome")
+                print(f"{r['source_id']:14s} {out['status']:9s} "
+                      f"{(o.action if o else '-'):13s} novel={out.get('novel')} review={out.get('needs_review')}")
+        for inc in s.scalars(__import__("sqlalchemy").select(Incident)):
+            ms = [s.get(Complaint, x.complaint_id).source_id + ("*" if x.membership == "pending_batch" else "")
+                  for x in incident_members(s, inc.id)]
+            print(f"incident {inc.id[:8]} score={incident_score(s, inc.id)} novel={inc.novelty_flag} members={sorted(ms)}")
+            if any(x.startswith("C-S") and "-BG-" not in x for x in ms):
+                for x in incident_members(s, inc.id):
+                    print(f"    {s.get(Complaint, x.complaint_id).source_id:8s} {x.membership:13s} "
+                          f"{x.link_score}  {(x.explanation or {}).get('summary')}")
+    print(f"per-complaint seconds: n={len(secs)} median={np.median(secs):.3f} "
+          f"p95={np.percentile(secs, 95):.3f} max={max(secs):.3f}")
     return 0
 
 
@@ -104,7 +195,22 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--scenario", choices=["background", "s1", "s2", "all"], default="all")
     s.add_argument("--reset", action="store_true", help="drop and rebuild the schema first")
     s.add_argument("--dir", default=None, help="synthetic data directory")
+    s.add_argument("--no-complaints", action="store_true",
+                   help="load reference data only (complaints come from `import`)")
     s.set_defaults(fn=cmd_seed)
+    im = sub.add_parser("import", help="import complaints from CSV/XLSX through a mapping profile")
+    im.add_argument("--file", required=True)
+    im.add_argument("--profile", default="synthetic")
+    im.add_argument("--mapping", default=None, help="JSON mapping to save under --profile")
+    im.set_defaults(fn=cmd_import)
+    tm = sub.add_parser("train-models", aliases=["train-classifier"],
+                        help="fit embeddings, novelty and classifier; print per-class metrics")
+    tm.add_argument("--embedding", default=None, help="tfidf (default) or bge (falls back offline)")
+    tm.add_argument("--report", default=None)
+    tm.set_defaults(fn=cmd_train_models)
+    rp = sub.add_parser("replay", help="feed scenario complaints one at a time through the pipeline")
+    rp.add_argument("--scenario", choices=["s1", "s2", "all"], default="all")
+    rp.set_defaults(fn=cmd_replay)
 
     u = sub.add_parser("seed-users", help="create one demo user per role")
     u.set_defaults(fn=cmd_seed_users)

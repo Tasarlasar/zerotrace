@@ -1,12 +1,38 @@
 # TRD D3: additive weighted scorer; every term is reported in the link explanation.
+# Each term value is in [0, 1]; score = clip(sum(weight * value), 0, 1).
 weights:
+  shared_batch: 0.30
   shared_material_lot: 0.30
-  shared_supplier: 0.10
-  shared_line_or_run: 0.15
-  same_product: 0.10
-  text_similarity: 0.25
+  shared_supplier: 0.08
+  shared_run: 0.15
+  shared_line: 0.05
   time_proximity: 0.10
+  text_similarity: 0.25
+  same_category: 0.10
+  same_product_family: 0.10
+  # contradicting evidence: both complaints have firm batches and share no batch, lot, run or line
+  identifier_mismatch: -0.10
 incident_threshold: 0.55
 watch_threshold: 0.35
 half_life_days: 14
 min_component_size: 2
+# only complaints received within this many days of each other are compared
+window_days: 45
+# evidence that rests on an unconfirmed candidate batch counts for this fraction (never full weight)
+candidate_evidence_factor: 0.6
+# if the two best incidents score within this margin the complaint is not attached to either
+ambiguity_margin: 0.05
+# candidate-batch matching (TRD 5.4)
+candidate_window_days: 180
+candidate_max: 5
+candidate_weights:
+  recency: 0.45
+  quantity: 0.15
+  customer_history: 0.15
+  incident_overlap: 0.25
+# novelty (TRD D4/FR-024): k nearest historical neighbours, percentile of the historical distance distribution
+novelty:
+  k: 5
+  percentile: 99
+  min_words: 3
+  baseline_lag_days: 30

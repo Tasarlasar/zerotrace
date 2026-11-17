@@ -87,7 +87,8 @@ def _ids(session: Session, model, key) -> dict:
     return {key(r): r.id for r in session.scalars(select(model))}
 
 
-def _load_tag(session: Session, directory: Path, tag: str, job_id: str) -> dict[str, int]:
+def _load_tag(session: Session, directory: Path, tag: str, job_id: str,
+              with_complaints: bool = True) -> dict[str, int]:
     rd = lambda t: _read(directory, t, tag)  # noqa: E731
     counts: dict[str, int] = {}
 
@@ -175,7 +176,7 @@ def _load_tag(session: Session, directory: Path, tag: str, job_id: str) -> dict[
     put("shipment_volume", ShipmentVolume, [{
         "product_id": prod[r["product_code"]], "period": r["period"], "units": int(r["units"]),
         "source_id": f'{r["product_code"]}:{r["period"]}'} for r in rd("units_shipped")])
-    if tag == "background":
+    if tag == "background" and with_complaints:
         counts.update(_load_complaints(session, directory, job_id, prod, cust))
     return counts
 
@@ -222,7 +223,7 @@ def _load_complaints(session, directory, job_id, prod, cust) -> dict[str, int]:
 
 
 def seed(engine: Engine, scenario: str, reset: bool = False,
-         directory: Path | None = None) -> dict:
+         directory: Path | None = None, with_complaints: bool = True) -> dict:
     """Load synthetic data. Returns {loaded, generated, expected_files, messages}."""
     directory = directory or SYNTH_DIR
     wanted = list(SCENARIOS) if scenario == "all" else [scenario]
@@ -246,7 +247,7 @@ def seed(engine: Engine, scenario: str, reset: bool = False,
                             params={"directory": str(directory)})
             session.add(job)
             session.flush()
-            counts = _load_tag(session, directory, tag, job.id)
+            counts = _load_tag(session, directory, tag, job.id, with_complaints)
             job.status, job.counts, job.finished_at = "done", counts, datetime.now()
             audit.record(session, "system", "seed.load", f"import_job:{job.id}", None,
                          {"scenario": tag, "counts": counts})

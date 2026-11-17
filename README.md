@@ -3,9 +3,10 @@
 Complaint-to-batch traceability, guided investigation and customer resolution for ABT-CPD.
 Specification: `ZeroTrace_TRD.md` (one level above this folder). Plan: `.agents/tasks/plan.md`.
 
-**Status: milestones M1 (foundations) and M2 (synthetic data) only.** Ingestion, classification,
-correlation, investigation, resolution, API and dashboard are later milestones. Evidence of what was
-run and what passed is in `docs/VERIFICATION_G1.md`.
+**Status: milestones M1 (foundations), M2 (synthetic data), M3 (ingestion, classification, embeddings) and M4
+(incident correlation, genealogy, impact scope, candidate-batch matching).** Investigation, resolution, risk,
+API and dashboard are later milestones. Evidence of what was run and what passed is in
+`docs/VERIFICATION_G1.md` and `docs/VERIFICATION_G2.md`.
 
 ## Hard gates built into the foundation
 
@@ -63,12 +64,16 @@ docker compose up --build seed
 
 ```
 backend/src/zerotrace/   models.py db.py audit.py auth.py rbac.py config.py errors.py cli.py
-                         ingestion/normalise.py   synth/{generator,scenarios,loader,textgen}.py
-                         (other packages are empty placeholders for later milestones)
+                         ingestion/  mapping, normalise, dq, entity_resolution, importer
+                         nlp/        taxonomy, rules, classifier, extract_ids, embeddings, vector_index,
+                                     review, pipeline (process_complaint, model lifecycle)
+                         correlation/ scorer, incidents, novelty
+                         trace/      genealogy, batch_candidates, serials, scope, exports
+                         synth/      generator, scenarios, loader, textgen
 backend/config/          risk, correlation, policy, taxonomy, rules (YAML, versioned in config_version)
 backend/tests/           unit/ integration/ acceptance/ (acceptance is filled in later milestones)
 data/                    generated files and the database (git-ignored)
-docs/                    ENVIRONMENT.md DEVIATIONS.md VERIFICATION_G1.md
+docs/                    ENVIRONMENT.md DEVIATIONS.md VERIFICATION_G1.md VERIFICATION_G2.md reviews/
 ```
 
 ## Schema and migrations
@@ -95,3 +100,17 @@ docs/                    ENVIRONMENT.md DEVIATIONS.md VERIFICATION_G1.md
 
 `seed-users` creates users `qm`, `qi`, `ps`, `csa`, `exec`, `da` with a fixed demo password defined in
 `cli.py`. Local demo use only.
+
+## Ingest, classify, correlate (M3, M4)
+```bash
+B=backend/.venv/bin/zerotrace-cli
+$B generate --seed 42
+$B seed --scenario all --reset --no-complaints     # reference data only
+$B import --file data/synthetic/complaints.csv --profile synthetic   # mapping profile, rejects, DQ score
+$B train-models        # embeddings (offline TF-IDF+SVD), novelty threshold, classifier, per-class metrics
+$B replay              # feed scenario 1 and 2 complaints one at a time; prints incidents with explanations
+```
+Embeddings use TF-IDF+SVD by default (no download). `train-models --embedding bge` tries
+`bge-small-en-v1.5` only if it is already on disk and otherwise falls back and records why.
+A batch is never chosen for a complaint: `trace/batch_candidates.confirm_batch_link` is the only writer of
+`status='confirmed'` and needs a QI, QM or CSA with a reason.

@@ -260,6 +260,18 @@ class Complaint(Prov, Base):
     action_effective: Mapped[bool | None] = mapped_column(Boolean)
     embedding: Mapped[bytes | None] = mapped_column(LargeBinary)
     embedding_model_version: Mapped[str | None] = mapped_column(String(64))
+    # raw source values kept beside canonical ones (FR-006); NULL when the source had none
+    received_at_raw: Mapped[str | None] = mapped_column(String(64))
+    customer_text_raw: Mapped[str | None] = mapped_column(String(256))
+    product_text_raw: Mapped[str | None] = mapped_column(String(256))
+    source_row_number: Mapped[int | None] = mapped_column(Integer)
+    # M3 outputs
+    dq_detail: Mapped[dict | None] = mapped_column(JSON)
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+    review_reason: Mapped[str | None] = mapped_column(String(256))
+    novelty_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    novelty_detail: Mapped[dict | None] = mapped_column(JSON)
+    extracted_ids: Mapped[dict | None] = mapped_column(JSON)  # unconfirmed text extractions
 
 
 class ComplaintBatchLink(Prov, Base):
@@ -285,6 +297,44 @@ class ComplaintBatchLink(Prov, Base):
     decided_by: Mapped[str | None] = mapped_column(String(64))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime)
     decision_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class ComplaintLink(Prov, Base):
+    """Pairwise complaint-to-complaint link with its itemised explanation (FR-021).
+    Both ends are source complaint records, so every link is traceable. complaint_a < complaint_b."""
+
+    __tablename__ = "complaint_link"
+    __table_args__ = (
+        UniqueConstraint("complaint_a_id", "complaint_b_id"),
+        CheckConstraint("kind IN ('incident','watch')", name="ck_clink_kind"),
+    )
+    complaint_a_id: Mapped[str] = fk("complaint")
+    complaint_b_id: Mapped[str] = fk("complaint")
+    score: Mapped[float] = mapped_column(Float)
+    kind: Mapped[str] = mapped_column(String(12))
+    explanation: Mapped[dict] = mapped_column(JSON)
+    config_version: Mapped[int | None] = mapped_column(Integer)
+
+
+class EntityAlias(Prov, Base):
+    """Reversible alias table for customer/product entity resolution (TRD 5.3).
+    Only status 'auto' or 'confirmed' aliases resolve; 'proposed' needs a data admin."""
+
+    __tablename__ = "entity_alias"
+    __table_args__ = (
+        CheckConstraint("status IN ('auto','proposed','confirmed','reversed')",
+                        name="ck_alias_status"),
+        CheckConstraint("entity_type IN ('customer','product')", name="ck_alias_type"),
+    )
+    entity_type: Mapped[str] = mapped_column(String(16))
+    alias_text: Mapped[str] = mapped_column(String(256))
+    alias_norm: Mapped[str] = mapped_column(String(256), index=True)
+    entity_id: Mapped[str | None] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(12), default="proposed")
+    method: Mapped[str] = mapped_column(String(32))
+    score: Mapped[float | None] = mapped_column(Float)
+    alternatives: Mapped[list | None] = mapped_column(JSON)
+    decided_by: Mapped[str | None] = mapped_column(String(64))
 
 
 class ComplaintLabel(Prov, Base):
