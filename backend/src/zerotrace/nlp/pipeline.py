@@ -217,14 +217,15 @@ def process_complaint(session: Session, complaint_id: str, m: Models, builder: P
         from zerotrace.risk.scoring import store_incident_score
         store_incident_score(session, out.incident_id, actor)
     if out.incident_id or c.safety_flag:
-        # recommend only: remedies are created blocked and safety complaints go to a QM at once
+        # recommend only: remedies are created blocked and safety complaints go to a QM at once.
+        # The proposer is always `system`, so the person who entered the complaint can still approve (separation of duties).
         from zerotrace.resolution import remedies
         from zerotrace.resolution.policy import load_policy
         policy = load_policy(session)
         if out.incident_id:      # catches up earlier members; outreach (R-040) is proposed on request
-            remedies.propose_for_incident(session, out.incident_id, policy, actor, proactive=False)
+            remedies.propose_for_incident(session, out.incident_id, policy, "system", proactive=False)
         if c.safety_flag:        # a safety complaint outside any incident is still escalated
-            remedies.propose_for_complaint(session, c.id, policy, actor)
+            remedies.propose_for_complaint(session, c.id, policy, "system")
     return {"complaint_id": c.id, "source_id": c.source_id, "outcome": out, "novel": c.novelty_flag,
             "needs_review": c.needs_review, "review_reason": c.review_reason,
             "reported_batch_note": gap_note, "scope": scope, "recurrence": recurrence}

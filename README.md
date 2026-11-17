@@ -114,3 +114,6 @@ Embeddings use TF-IDF+SVD by default (no download). `train-models --embedding bg
 `bge-small-en-v1.5` only if it is already on disk and otherwise falls back and records why.
 A batch is never chosen for a complaint: `trace/batch_candidates.confirm_batch_link` is the only writer of
 `status='confirmed'` and needs a QI, QM or CSA with a reason.
+
+## Run the API and UI (M7)
+`make prepare` (data, models, users), `make demo` (starts API :8000 and UI :5173 in the background and replays both scenarios), `make verify-live`, `make screenshots`, `make stop`. Log in as `qm`, `qi`, `ps`, `csa`, `exec` or `da` with password `ChangeMe-demo1` (demo only). See `docs/VERIFICATION_G4.md`.

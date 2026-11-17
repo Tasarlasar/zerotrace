@@ -19,11 +19,12 @@ PERMISSIONS: dict[str, set[str]] = {
         "incident.confirm", "incident.view_line", "task.complete", "task.assign", "capa.write",
         "library.write", "library.approve", "remedy.propose", "remedy.waive", "remedy.manage",
         "message.approve", "message.send_approved", "safety.acknowledge", "task.notify",
+        "batch.confirm", "resolution.view", "library.view", "config.view",
     },
     "QI": {
         "complaint.view", "complaint.view_pii", "incident.view", "incident.write",
         "hypothesis.write", "evidence.write", "dashboard.read",
-        "task.complete", "task.assign", "capa.write",
+        "task.complete", "task.assign", "capa.write", "batch.confirm", "resolution.view",
     },
     "PS": {
         "complaint.view", "incident.view_line", "evidence.write_own_task", "task.complete",
@@ -33,7 +34,7 @@ PERMISSIONS: dict[str, set[str]] = {
         "complaint.view", "complaint.view_pii", "complaint.write", "incident.view_customer",
         "remedy.approve.0", "remedy.approve.1", "remedy.propose.2", "remedy.propose.3",
         "remedy.propose", "remedy.manage", "message.approve", "message.send_approved",
-        "dashboard.read",
+        "dashboard.read", "batch.confirm", "resolution.view",
     },
     "EXEC": {"incident.view_summary", "dashboard.read"},
     "DA": {
@@ -43,7 +44,7 @@ PERMISSIONS: dict[str, set[str]] = {
 }
 
 PUBLIC_PATHS = {"/health", "/auth/login", "/openapi.json", "/docs", "/docs/oauth2-redirect",
-                "/redoc"}
+                "/redoc", "/api/v1/health", "/api/v1/auth/login"}
 
 
 def can(role: str, permission: str) -> bool:
@@ -89,11 +90,21 @@ def _has_permission_dep(route: APIRoute) -> bool:
     return walk(route.dependant)
 
 
-def assert_all_routes_have_permission(app: FastAPI) -> None:
-    """Fail if any non-public route lacks a require() dependency."""
-    missing = [
-        r.path for r in app.routes
-        if isinstance(r, APIRoute) and r.path not in PUBLIC_PATHS and not _has_permission_dep(r)
-    ]
+def iter_api_routes(routes, prefix: str = ""):
+    """Yield (full_path, APIRoute), looking inside routers added with include_router (newer FastAPI
+    keeps them as one wrapper object whose routes live on `original_router`)."""
+    for r in routes:
+        if isinstance(r, APIRoute):
+            yield prefix + r.path, r
+        elif hasattr(r, "original_router"):
+            yield from iter_api_routes(r.original_router.routes, prefix + r.include_context.prefix)
+
+
+def assert_all_routes_have_permission(app: FastAPI) -> int:
+    """Fail if any non-public route lacks a require() dependency. Returns the routes checked, so a
+    caller can assert the walk actually found routes."""
+    found = list(iter_api_routes(app.routes))
+    missing = [path for path, r in found if path not in PUBLIC_PATHS and not _has_permission_dep(r)]
     if missing:
         raise AssertionError(f"routes without permission dependency: {missing}")
+    return len(found)

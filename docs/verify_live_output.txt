@@ -1,0 +1,38 @@
+[PASS] S1 a single candidate incident links C-S1-1..5
+        incident 23057b75 members: {'C-S1-1': 'member', 'C-S1-2': 'member', 'C-S1-3': 'member', 'C-S1-4': 'pending_batch', 'C-S1-5': 'member'}
+[PASS] S1 negative controls are not members
+        NC1 membership: watch
+[PASS] S1 link explanation cites lot L-7701 and supplier S-07 with weights
+        C-S1-1 / C-S1-3 score 0.5845: lot weight 0.3, supplier weight 0.08, text weight 0.25
+[PASS] S1 missing-batch complaint C-S1-4: ambiguous candidates, needs a person
+        membership pending_batch, candidates [('B402', 0.742), ('B380', 0.258)], confirmed []
+[PASS] S1 impacted batches: confirmed / unverified
+        confirmed ['B205', 'B206', 'B401', 'B402'], unverified ['B380'], lead suspect lot ['L-7701']
+[PASS] S1 impacted customers: confirmed A,B,C,E; potential D
+        confirmed ['CUST-S1-A', 'CUST-S1-B', 'CUST-S1-C', 'CUST-S1-E'], potential ['CUST-S1-D'], units {'confirmed': 800, 'potential': 150, 'unverified': 100}
+[PASS] S1 check engine proposes ordered checks with reasons
+        top 5: 1. XCT-01 (cross_cutting); 2. XCT-02 (cross_cutting); 3. MAT-01 (materials); 4. SUP-01 (supplier_change_control); 5. MAT-02 (materials) of 60
+[PASS] S1 remedies recommended and blocked until approved
+        5 remedies, statuses ['proposed'], e.g. 'awaiting approval (tier 1)', tiers ['1'], drafts sent: 0
+[PASS] S1 money actions refused before a person approves, and for the wrong roles
+        advance=403 send=403 QI approve=403 EXEC approve=403
+[PASS] S1 containment is a pending QM decision; QI refused
+        hold list ['B401', 'B402', 'B205', 'B206'], QI decision=403
+[PASS] Alerts raised for new incidents and batch confirmation
+        alert kinds seen by QM: ['batch_confirmation_needed', 'incident_candidate', 'safety_escalation']
+[PASS] S2 a separate incident groups C-S2-1..4; negative control only a watch link
+        incident 3a1c70e3 members {'C-S2-1': 'member', 'C-S2-2': 'member', 'C-S2-3': 'member', 'C-S2-4': 'member'}
+[PASS] S2 one batch, one run; suspect serial range potential, rest unverified
+        batch B310, run R-L3-1207, ranges [(4000, 4411, 'unverified'), (4412, 4701, 'potential'), (4702, 4999, 'unverified')]
+[PASS] S2 check engine leads with process checks
+        top 3: PRC-01 Pull capper and closure torque and parameter logs for the run and compare with spec limits, PKG-01 Closure and cap packaging lot and supplier, EQP-01 Changeover, cleaning and maintenance records for the line in the time window
+[PASS] S2 process-log evidence widens the suspect range to 4410-4730
+        log-window status 200; ranges now [(4000, 4409, 'unverified'), (4410, 4730, 'potential'), (4731, 4999, 'unverified')]
+[PASS] S2 remedies recommended and blocked
+        4 remedies, all proposed and blocked
+[PASS] S2 proactive outreach drafts for 12 customers in range, none sent
+        12 proactive remedies, drafts unsent
+[PASS] Audit hash chain verifies
+        health: {'status': 'ok', 'models_loaded': True, 'audit_chain_ok': True, 'time': '2026-11-17T23:27:55.685685'}
+
+all checks passed
