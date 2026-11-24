@@ -32,7 +32,11 @@ case "${1:-}" in
     [ "$WHICH" != web ] && start_one api "$ROOT/backend" .venv/bin/uvicorn zerotrace.api.main:app --port 8000
     [ "$WHICH" != api ] && start_one web "$ROOT/frontend" npm run dev -- --port 5173 --strictPort
     true ;;
-  stop) stop_one web; stop_one api ;;
+  stop)
+    WHICH="${2:-all}"
+    [ "$WHICH" != api ] && stop_one web
+    [ "$WHICH" != web ] && stop_one api
+    true ;;
   status)
     for n in api web; do
       if [ -f "$RUN/$n.pid" ] && kill -0 "$(cat "$RUN/$n.pid")" 2>/dev/null; then echo "$n running"; else echo "$n stopped"; fi

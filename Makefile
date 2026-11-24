@@ -3,7 +3,7 @@ PY ?= /opt/homebrew/bin/python3.12
 VENV = backend/.venv
 BIN = $(VENV)/bin
 
-.PHONY: heldout setup test lint seed generate api web accept clean-data web-setup web-test prepare demo replay screenshots verify-live stop
+.PHONY: heldout setup test lint seed generate api web accept clean-data web-setup web-test prepare demo demo-loop demo-once replay screenshots verify-live stop
 
 setup:
 	test -d $(VENV) || $(PY) -m venv $(VENV)
@@ -51,6 +51,11 @@ demo: prepare
 	bash scripts/services.sh start
 	sleep 8
 	$(BIN)/python scripts/demo_replay.py --scenario all
+# Endless demo: reset to a clean database, replay both scenarios slowly, hold, repeat. Ctrl-C to stop.
+demo-loop:
+	bash scripts/demo_loop.sh
+demo-once:
+	bash scripts/demo_loop.sh --once
 stop:
 	bash scripts/services.sh stop
 verify-live:
