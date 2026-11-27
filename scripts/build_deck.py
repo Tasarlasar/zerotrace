@@ -253,7 +253,7 @@ text(s_idea, 0.5, 5.05, 9.0, 0.35, [("What makes it different", 14, True, DARK)]
 chips = [
     ("Explainable links", "every link shows its evidence"),
     ("Batch blast radius", "confirmed / potential / unverified"),
-    ("Customer care in parallel", "Valve/Steam-style, policy-capped"),
+    ("Customer care in parallel", "quick, fair remedy within policy limits"),
     ("Humans decide", "money, quarantine, safety"),
 ]
 cx = 0.5
@@ -495,8 +495,9 @@ refs = [
         "Page, E.S. (1954), Continuous Inspection Schemes, Biometrika 41 (CUSUM)",
         "scikit-learn: TF-IDF, TruncatedSVD, logistic regression (scikit-learn.org)",
     ]),
-    ("Customer service benchmark", [
-        "Valve, Steam refund policy: store.steampowered.com/steam_refunds",
+    ("Customer care benchmark", [
+        "Hassle-free returns: fixed return window, simple online request, remedy without long disputes",
+        "Inspiration, a consumer-hardware refund policy: store.steampowered.com/hardware_order_terms",
     ]),
     ("Our project documents", [
         "ZeroTrace solution proposal and technical requirements document (TRD)",
