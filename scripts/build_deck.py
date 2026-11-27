@@ -198,11 +198,11 @@ for _ in range(2):
     tbl.append(copy.deepcopy(proto_row))
 values = [
     ("Problem Statement ID", PS_ID),
-    ("Submission Team ID", ""),
+    ("Submission Team ID", "SKH2-2026-00910"),
     ("Team Name", "Porygon"),
     ("Theme", THEME),
     ("Problem Statement Title", PS_TITLE),
-    ("College Name", ""),
+    ("College Name", "Coimbatore Institute of Technology"),
     ("Team Lead", LEAD),
     ("Team Members", MEMBERS),
 ]
@@ -520,6 +520,7 @@ for sh in s_thanks.shapes:
 text(s_thanks, 1.3, 3.5, 6.1, 1.4, [
     (f"{TEAM}", 20, True, ORANGE),
     (f"{LEAD} (Team Lead) · {MEMBERS}", 14, False, DARK),
+    ("Coimbatore Institute of Technology · Team ID SKH2-2026-00910", 12, False, GREY),
     (f"{PS_ID} · {THEME}", 12, False, GREY),
 ], align=PP_ALIGN.CENTER)
 
